@@ -76,6 +76,14 @@ async function pingExtension() {
 
 document.getElementById("btnConnect").addEventListener("click", pingExtension);
 
+document.getElementById("btnHelpInstall").addEventListener("click", () => {
+  document.getElementById("installModal").classList.add("open");
+});
+
+document.getElementById("installCloseBtn").addEventListener("click", () => {
+  document.getElementById("installModal").classList.remove("open");
+});
+
 // ---------------------------------------------------------------------------
 // File Upload & SKU Parsing
 // ---------------------------------------------------------------------------
@@ -394,6 +402,7 @@ function renderModalContent(b) {
       <td>${escapeHtml(r.barcode_type)}</td>
       <td>${escapeHtml(r.ui_state)}</td>
       <td>${escapeHtml(r.raw_value)}</td>
+      <td>${escapeHtml(r.reason)}</td>
       <td>${escapeHtml(r.status)}</td>
       <td style="color:var(--red)">${escapeHtml(r.error)}</td>
     `;
