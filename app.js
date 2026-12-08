@@ -71,6 +71,7 @@ async function pingExtension() {
   } catch (err) {
     connStatus.textContent = "Disconnected";
     connStatus.className = "pill-status pill-err";
+    alert(`Connection failed: ${err.message}\n\nMake sure your GitHub Pages domain (https://<username>.github.io/*) is in extension/manifest.json under externally_connectable and the extension was reloaded in chrome://extensions.`);
   }
 }
 
