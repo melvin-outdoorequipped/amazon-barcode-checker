@@ -48,7 +48,6 @@ function parseInitialPayload(html, finalUrl, sku, inputAsin) {
   const urlLower = (finalUrl || "").toLowerCase();
   const htmlLower = (html || "").toLowerCase();
 
-  // 1. Login / MFA / CAPTCHA detection
   if (
     urlLower.includes("/ap/signin") ||
     urlLower.includes("/ap/mfa") ||
@@ -71,7 +70,6 @@ function parseInitialPayload(html, finalUrl, sku, inputAsin) {
     return result;
   }
 
-  // 2. Extract <script type="application/json" id="initial-payload">
   const match = html.match(/<script[^>]*id=["']initial-payload["'][^>]*>([\s\S]*?)<\/script>/i);
   if (!match || !match[1]) {
     result.status = "PAYLOAD_NOT_FOUND";
@@ -98,12 +96,10 @@ function parseInitialPayload(html, finalUrl, sku, inputAsin) {
   const offer = conv.offer || {};
   const outcome = conv.conversionOutcome || {};
 
-  // Populate ASIN automatically from Amazon's payload if not supplied
   if (offer.asin && offer.asin.value) {
     result.asin = offer.asin.value;
   }
 
-  // Check conversion blockers (e.g., unknown SKU, restricted, etc.)
   const blockers = Array.isArray(outcome.conversionBlockers) ? outcome.conversionBlockers : [];
   if (blockers.length > 0 && (!offer.comminglingOptions || offer.comminglingOptions.length === 0)) {
     const reasons = blockers.map((b) => b.reason || b.code || JSON.stringify(b)).join("; ");
@@ -127,7 +123,6 @@ function parseInitialPayload(html, finalUrl, sku, inputAsin) {
     result.reason = unavailableBlockers.map((b) => b.reason).filter(Boolean).join("; ") || "N/A";
   }
 
-  // Map commingle -> Manufacturer, uncommingle -> Amazon
   const selLower = String(selected).toLowerCase();
   if (selLower === "commingle") {
     result.barcode_type = "Manufacturer";
