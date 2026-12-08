@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Amazon FBA Barcode Checker Bridge",
+  "name": "Amazon Barcode Checker Bridge",
   "version": "1.0.0",
   "description": "100% invisible zero-tab Seller Central FBA barcode detector bridge.",
   "permissions": ["storage"],
@@ -12,12 +12,13 @@
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "FBA Barcode Checker"
+    "default_title": "Amazon Barcode Checker"
   },
   "externally_connectable": {
     "matches": [
       "http://localhost:*/*",
-      "http://127.0.0.1:*/*"
+      "http://127.0.0.1:*/*",
+      "https://melvin-outdoorequipped.github.io/*"
     ]
   }
 }
