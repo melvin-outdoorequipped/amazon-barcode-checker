@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>FBA Barcode Inspector</title>
+  <title>Amazon Barcode Checker</title>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
   <style>
     :root {
@@ -62,6 +62,13 @@
     .brand-title { font-size: 16px; font-weight: 700; }
     .brand-sub { font-size: 12px; color: var(--muted); }
 
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
     .bridge-box {
       display: flex;
       align-items: center;
@@ -75,7 +82,7 @@
       border: none;
       background: transparent;
       font-size: 12.5px;
-      width: 230px;
+      width: 220px;
       outline: none;
       color: var(--text);
     }
@@ -83,13 +90,24 @@
       background: var(--surface);
       border: 1px solid var(--border);
       color: var(--text);
-      padding: 5px 11px;
+      padding: 6px 12px;
       border-radius: 6px;
       font-size: 12px;
       font-weight: 600;
       cursor: pointer;
     }
     .btn-ghost:hover { background: #f1f5f9; }
+    .btn-download {
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: #c7d2fe;
+    }
+    .btn-download:hover { background: #e0e7ff; }
+
     .pill-status {
       font-size: 12px;
       font-weight: 600;
@@ -303,7 +321,7 @@
       font-size: 13.5px;
     }
 
-    /* Drawer / Modal */
+    /* Modals */
     .overlay {
       position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5);
       display: none; align-items: center; justify-content: center; z-index: 100;
@@ -313,7 +331,7 @@
       background: var(--surface);
       border-radius: 12px;
       width: 92%;
-      max-width: 1040px;
+      max-width: 1060px;
       max-height: 84vh;
       display: flex;
       flex-direction: column;
@@ -336,6 +354,12 @@
       font-size: 12.5px;
     }
     .dialog-body { overflow-y: auto; flex: 1; }
+    code {
+      background: #f1f5f9;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 12.5px;
+    }
   </style>
 </head>
 <body>
@@ -343,17 +367,24 @@
   <!-- Top Navbar -->
   <header class="navbar">
     <div class="brand">
-      <div class="brand-icon">FB</div>
+      <div class="brand-icon">AB</div>
       <div>
-        <div class="brand-title">FBA Barcode Inspector</div>
+        <div class="brand-title">Amazon Barcode Checker</div>
         <div class="brand-sub">Seller Central Read-Only Eligibility Audit</div>
       </div>
     </div>
 
-    <div class="bridge-box">
-      <input type="text" id="extIdInput" placeholder="Chrome Extension ID..." />
-      <button class="btn-ghost" id="btnConnect">Pair</button>
-      <span id="connStatus" class="pill-status pill-err">Disconnected</span>
+    <div class="nav-actions">
+      <a href="./amazon-barcode-checker.zip" download class="btn-ghost btn-download">
+        ⬇ Download Extension (.zip)
+      </a>
+      <button class="btn-ghost" id="btnHelpInstall">Setup Guide</button>
+
+      <div class="bridge-box">
+        <input type="text" id="extIdInput" placeholder="Chrome Extension ID..." />
+        <button class="btn-ghost" id="btnConnect">Pair</button>
+        <span id="connStatus" class="pill-status pill-err">Disconnected</span>
+      </div>
     </div>
   </header>
 
@@ -487,12 +518,42 @@
               <th>Barcode Type</th>
               <th>UI State</th>
               <th>Raw Value</th>
+              <th>Reason</th>
               <th>Status</th>
               <th>Error</th>
             </tr>
           </thead>
           <tbody id="modalTableBody"></tbody>
         </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Extension Setup Guide Modal -->
+  <div class="overlay" id="installModal">
+    <div class="dialog" style="max-width:540px;">
+      <div class="dialog-head">
+        <strong>Install Chrome Extension Bridge</strong>
+        <button class="icon-btn" id="installCloseBtn">Close</button>
+      </div>
+      <div style="padding:20px; font-size:13.5px; color:#334155; line-height:1.6;">
+        <ol style="margin:0; padding-left:20px;">
+          <li style="margin-bottom:10px;">
+            Click <strong>Download Extension (.zip)</strong> in the top bar and unzip the downloaded folder on your computer.
+          </li>
+          <li style="margin-bottom:10px;">
+            Open a new tab and go to <code>chrome://extensions</code>, then toggle on <strong>Developer mode</strong> (top right).
+          </li>
+          <li style="margin-bottom:10px;">
+            Click <strong>Load unpacked</strong> and select the unzipped <code>extension</code> folder.
+          </li>
+          <li style="margin-bottom:10px;">
+            Click the <strong>Amazon Barcode Checker Bridge</strong> extension icon in Chrome's toolbar, copy the <strong>Extension ID</strong>, paste it into the top bar on this page, and click <strong>Pair</strong>.
+          </li>
+          <li>
+            Ensure you are signed into <strong>sellercentral.amazon.com</strong> in Chrome before running an audit.
+          </li>
+        </ol>
       </div>
     </div>
   </div>
