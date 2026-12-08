@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>FBA Barcode Inspector</title>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f5f7;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #4f46e5;
+      --accent-hover: #4338ca;
+      --accent-soft: #eef2ff;
+      --green: #059669;
+      --green-soft: #ecfdf5;
+      --amber: #d97706;
+      --amber-soft: #fffbeb;
+      --red: #dc2626;
+      --red-soft: #fef2f2;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+      line-height: 1.45;
+    }
+
+    /* Top Navigation Bar */
+    .navbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .brand-title { font-size: 16px; font-weight: 700; }
+    .brand-sub { font-size: 12px; color: var(--muted); }
+
+    .bridge-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      padding: 5px 8px;
+      border-radius: 8px;
+    }
+    .bridge-box input {
+      border: none;
+      background: transparent;
+      font-size: 12.5px;
+      width: 230px;
+      outline: none;
+      color: var(--text);
+    }
+    .btn-ghost {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 5px 11px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-ghost:hover { background: #f1f5f9; }
+    .pill-status {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+    .pill-ok { background: var(--green-soft); color: var(--green); }
+    .pill-err { background: var(--red-soft); color: var(--red); }
+
+    /* Main Container */
+    .shell {
+      max-width: 1320px;
+      margin: 24px auto;
+      padding: 0 24px;
+    }
+
+    /* Top KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 20px;
+    }
+    .kpi-label { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi-val { font-size: 24px; font-weight: 700; margin-top: 4px; }
+
+    /* Two-Column Workspace */
+    .workspace {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 22px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .workspace { grid-template-columns: 1fr; }
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .panel-head {
+      padding: 15px 20px;
+      border-bottom: 1px solid var(--border);
+      font-weight: 700;
+      font-size: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .panel-body { padding: 18px 20px; }
+
+    /* Form Controls */
+    .group { margin-bottom: 15px; }
+    .group label {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: #334155;
+    }
+    .ctrl {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 13px;
+      background: var(--surface);
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .ctrl:focus { border-color: var(--accent); }
+    textarea.ctrl {
+      min-height: 125px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12.5px;
+      resize: vertical;
+    }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    /* Dropzone */
+    .dropzone {
+      border: 1.5px dashed #cbd5e1;
+      border-radius: 8px;
+      padding: 12px;
+      text-align: center;
+      background: var(--surface-alt);
+      cursor: pointer;
+      font-size: 12.5px;
+      color: var(--muted);
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .dropzone:hover { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+    .dropzone input { display: none; }
+
+    .btn-primary {
+      width: 100%;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 11px;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+
+    .active-controls {
+      display: none;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .active-controls button {
+      flex: 1;
+      padding: 9px;
+    }
+    .btn-stop {
+      color: var(--red);
+      border-color: #fecaca;
+      background: var(--red-soft);
+    }
+    .btn-stop:hover { background: #fee2e2; }
+
+    /* Right Panel Toolbar & Table */
+    .toolbar {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .toolbar input, .toolbar select {
+      padding: 6px 11px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      font-size: 12.5px;
+      background: var(--surface-alt);
+      outline: none;
+    }
+
+    .table-scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th {
+      background: var(--surface-alt);
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      padding: 11px 16px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    td {
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: #f8fafc; }
+
+    .sub-id { font-size: 11.5px; color: var(--muted); font-family: monospace; }
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    .tag-done { background: var(--green-soft); color: var(--green); }
+    .tag-run { background: var(--accent-soft); color: var(--accent); }
+    .tag-stop { background: var(--amber-soft); color: var(--amber); }
+
+    .bar-wrap { width: 130px; }
+    .bar-bg { height: 6px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--accent); transition: width 0.3s ease; }
+    .bar-meta { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+    .btn-group { display: flex; gap: 6px; }
+    .icon-btn {
+      padding: 5px 9px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+      color: #334155;
+      font-weight: 500;
+    }
+    .icon-btn:hover { background: #f1f5f9; }
+    .icon-btn.del { color: var(--red); border-color: #fecaca; background: var(--red-soft); }
+    .icon-btn.del:hover { background: #fee2e2; }
+
+    .empty-state {
+      text-align: center;
+      padding: 48px 20px;
+      color: var(--muted);
+      font-size: 13.5px;
+    }
+
+    /* Drawer / Modal */
+    .overlay {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5);
+      display: none; align-items: center; justify-content: center; z-index: 100;
+    }
+    .overlay.open { display: flex; }
+    .dialog {
+      background: var(--surface);
+      border-radius: 12px;
+      width: 92%;
+      max-width: 1040px;
+      max-height: 84vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 20px 25px -5px rgba(0,0,0,0.15);
+      overflow: hidden;
+    }
+    .dialog-head {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .dialog-bar {
+      padding: 10px 20px;
+      background: var(--surface-alt);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      gap: 20px;
+      font-size: 12.5px;
+    }
+    .dialog-body { overflow-y: auto; flex: 1; }
+  </style>
+</head>
+<body>
+
+  <!-- Top Navbar -->
+  <header class="navbar">
+    <div class="brand">
+      <div class="brand-icon">FB</div>
+      <div>
+        <div class="brand-title">FBA Barcode Inspector</div>
+        <div class="brand-sub">Seller Central Read-Only Eligibility Audit</div>
+      </div>
+    </div>
+
+    <div class="bridge-box">
+      <input type="text" id="extIdInput" placeholder="Chrome Extension ID..." />
+      <button class="btn-ghost" id="btnConnect">Pair</button>
+      <span id="connStatus" class="pill-status pill-err">Disconnected</span>
+    </div>
+  </header>
+
+  <main class="shell">
+    <!-- Summary KPI Cards -->
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Total Audits</div>
+        <div class="kpi-val" id="kpiBatches">0</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">SKUs Checked</div>
+        <div class="kpi-val" id="kpiChecked">0</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Manufacturer Barcode</div>
+        <div class="kpi-val" style="color: var(--green);" id="kpiMfg">0</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Amazon Barcode</div>
+        <div class="kpi-val" style="color: var(--accent);" id="kpiAmz">0</div>
+      </div>
+    </section>
+
+    <!-- Two-Column Workspace -->
+    <div class="workspace">
+      <!-- Left: New Audit Configuration -->
+      <aside class="panel">
+        <div class="panel-head">New SKU Audit</div>
+        <div class="panel-body">
+          <div class="group">
+            <label>Batch Label</label>
+            <input type="text" id="importNameInput" class="ctrl" placeholder="e.g. Q4 Restock SKUs" />
+          </div>
+
+          <div class="group row-2">
+            <div>
+              <label>Request Delay</label>
+              <select id="delaySelect" class="ctrl">
+                <option value="2">2 sec</option>
+                <option value="5">5 sec</option>
+                <option value="8" selected>8 sec</option>
+                <option value="12">12 sec</option>
+              </select>
+            </div>
+            <div>
+              <label>Concurrency</label>
+              <select id="workersSelect" class="ctrl">
+                <option value="1" selected>1 Worker</option>
+                <option value="2">2 Workers</option>
+                <option value="3">3 Workers</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="group">
+            <label>Paste Merchant SKUs</label>
+            <textarea id="skuInput" class="ctrl" placeholder="510MEF 100R&#10;MTH-MT2560_9.5_D-V2"></textarea>
+          </div>
+
+          <div class="group">
+            <label class="dropzone" for="fileInput">
+              <span id="fileStatus">Click to attach Excel (.xlsx) or CSV file</span>
+              <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" />
+            </label>
+          </div>
+
+          <button id="btnSubmit" class="btn-primary">Run Barcode Check</button>
+
+          <div id="activeControls" class="active-controls">
+            <button id="btnPause" class="btn-ghost">Pause</button>
+            <button id="btnStop" class="btn-ghost btn-stop">Stop</button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Right: Audit History & Live Progress -->
+      <section class="panel">
+        <div class="panel-head">
+          <span>Audit History</span>
+          <div class="toolbar">
+            <input type="text" id="searchInput" placeholder="Filter by name or ID..." />
+            <select id="statusFilter">
+              <option value="ALL">All Statuses</option>
+              <option value="Running">Running</option>
+              <option value="Completed">Completed</option>
+              <option value="Stopped">Stopped</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Batch</th>
+                <th>Created</th>
+                <th>Progress</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="batchesBody"></tbody>
+          </table>
+          <div id="emptyState" class="empty-state" style="display:none;">
+            No audits yet. Paste SKUs or upload a spreadsheet on the left to start.
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Inspection Modal -->
+  <div class="overlay" id="viewModal">
+    <div class="dialog">
+      <div class="dialog-head">
+        <strong id="modalTitle">Audit Results</strong>
+        <div class="btn-group">
+          <button class="icon-btn del" id="modalStopBtn" style="display:none;">Stop Run</button>
+          <button class="icon-btn" id="modalExportBtn">Download .XLSX</button>
+          <button class="icon-btn" id="modalCloseBtn">Close</button>
+        </div>
+      </div>
+      <div class="dialog-bar" id="modalStats"></div>
+      <div class="dialog-body">
+        <table>
+          <thead>
+            <tr>
+              <th>SKU</th>
+              <th>ASIN</th>
+              <th>Barcode Type</th>
+              <th>UI State</th>
+              <th>Raw Value</th>
+              <th>Status</th>
+              <th>Error</th>
+            </tr>
+          </thead>
+          <tbody id="modalTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
