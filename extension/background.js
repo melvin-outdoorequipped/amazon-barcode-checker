@@ -1,5 +1,6 @@
 const PREVIEW_URL_BASE = "https://sellercentral.amazon.com/gp/ssof/transfer-fn-confirm.html";
-const STATE_KEY = "fba_batch_state_v1";
+const STATE_KEY = "fba_batch_state_v2";
+const CHUNK_SIZE = 5; // Checks 5 SKUs in 1 request (80% fewer requests to Amazon)
 
 let batchState = {
   running: false,
@@ -23,7 +24,6 @@ async function loadState() {
   return batchState;
 }
 
-// Keep service worker alive while a batch is running
 chrome.alarms.onAlarm.addListener(async (alarm) => {
   if (alarm.name === "keepAlive") {
     const st = await loadState();
@@ -33,8 +33,14 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
   }
 });
 
-function buildPreviewUrl(sku) {
-  return `${PREVIEW_URL_BASE}?mSku.0=${encodeURIComponent(sku)}&quantity.0=0#null`;
+// Build a single URL containing up to CHUNK_SIZE SKUs
+function buildChunkUrl(items) {
+  const params = new URLSearchParams();
+  items.forEach((item, idx) => {
+    params.set(`mSku.${idx}`, item.sku);
+    params.set(`quantity.${idx}`, "0");
+  });
+  return `${PREVIEW_URL_BASE}?${params.toString()}#null`;
 }
 
 function nowStr() {
@@ -47,31 +53,43 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function responsiveSleep(seconds) {
-  const deadline = Date.now() + Math.max(0, seconds) * 1000;
+// Adds +/- 35% random human jitter so request intervals are never robotic
+async function jitterSleep(baseSeconds) {
+  const base = Math.max(2, Number(baseSeconds) || 5);
+  const jitterFactor = 0.65 + Math.random() * 0.7; // 0.65x to 1.35x
+  const deadline = Date.now() + base * jitterFactor * 1000;
   while (Date.now() < deadline) {
     if (batchState.stopped) return;
     await sleep(250);
   }
 }
 
-function parseInitialPayload(html, finalUrl, sku, inputAsin) {
-  const result = {
-    sku: sku || "",
-    asin: inputAsin || "",
+function makeErrorRow(item, status, errorMsg) {
+  return {
+    sku: item.sku || "",
+    asin: item.asin || "",
     barcode_type: "Unknown",
     raw_value: "N/A",
     ui_state: "Preview",
     selected_option: "N/A",
     confirmed_selection: "N/A",
     reason: "N/A",
-    status: "Unknown",
-    error: "",
+    status,
+    error: errorMsg,
     checked_at: nowStr(),
   };
+}
 
+function parseChunkPayload(html, finalUrl, httpStatus, items) {
   const urlLower = (finalUrl || "").toLowerCase();
   const htmlLower = (html || "").toLowerCase();
+
+  if (httpStatus === 429 || httpStatus === 503) {
+    return {
+      fatal: "RATE_LIMITED",
+      rows: items.map((it) => makeErrorRow(it, "RATE_LIMITED", `Amazon HTTP ${httpStatus} — slowing down.`)),
+    };
+  }
 
   if (
     urlLower.includes("/ap/signin") ||
@@ -80,9 +98,10 @@ function parseInitialPayload(html, finalUrl, sku, inputAsin) {
     htmlLower.includes('id="ap_email"') ||
     htmlLower.includes('type="password"')
   ) {
-    result.status = "LOGIN_REQUIRED";
-    result.error = "Sign in to Seller Central in Chrome first.";
-    return result;
+    return {
+      fatal: "LOGIN_REQUIRED",
+      rows: items.map((it) => makeErrorRow(it, "LOGIN_REQUIRED", "Sign in to Seller Central in Chrome first.")),
+    };
   }
 
   if (
@@ -90,118 +109,127 @@ function parseInitialPayload(html, finalUrl, sku, inputAsin) {
     htmlLower.includes("enter the characters you see below") ||
     htmlLower.includes("validatecaptcha")
   ) {
-    result.status = "CAPTCHA_DETECTED";
-    result.error = "CAPTCHA triggered by Amazon.";
-    return result;
+    return {
+      fatal: "CAPTCHA_DETECTED",
+      rows: items.map((it) => makeErrorRow(it, "CAPTCHA_DETECTED", "CAPTCHA triggered by Amazon.")),
+    };
   }
 
   const match = html.match(/<script[^>]*id=["']initial-payload["'][^>]*>([\s\S]*?)<\/script>/i);
   if (!match || !match[1]) {
-    result.status = "PAYLOAD_NOT_FOUND";
-    result.error = "Could not find initial-payload JSON in response.";
-    return result;
+    return {
+      fatal: null,
+      rows: items.map((it) => makeErrorRow(it, "PAYLOAD_NOT_FOUND", "Could not find initial-payload JSON.")),
+    };
   }
 
   let payload;
   try {
     payload = JSON.parse(match[1].trim());
   } catch (e) {
-    result.status = "JSON_PARSE_ERROR";
-    result.error = `Failed to parse initial-payload: ${e.message}`;
-    return result;
-  }
-
-  const conv = payload && Array.isArray(payload.conversions) ? payload.conversions[0] : null;
-  if (!conv) {
-    result.status = "SKU_NOT_IN_CATALOG";
-    result.error = "SKU not found in active Seller Central inventory (or wrong marketplace selected).";
-    return result;
-  }
-
-  const offer = conv.offer || {};
-  const outcome = conv.conversionOutcome || {};
-
-  if (offer.asin && offer.asin.value) {
-    result.asin = offer.asin.value;
-  }
-
-  const blockers = Array.isArray(outcome.conversionBlockers) ? outcome.conversionBlockers : [];
-  if (blockers.length > 0 && (!offer.comminglingOptions || offer.comminglingOptions.length === 0)) {
-    const reasons = blockers.map((b) => b.reason || b.code || JSON.stringify(b)).join("; ");
-    result.status = "BLOCKED";
-    result.reason = reasons;
-    result.error = reasons;
-    return result;
-  }
-
-  const options = Array.isArray(offer.comminglingOptions) ? offer.comminglingOptions : [];
-  const selected =
-    offer.initiallySelectedComminglingOption ||
-    offer.preselectedComminglingOption ||
-    options[0] ||
-    "";
-
-  const unavailableBlockers = Array.isArray(outcome.sortedUnavailableComminglingOptionBlockers)
-    ? outcome.sortedUnavailableComminglingOptionBlockers
-    : [];
-  if (unavailableBlockers.length > 0) {
-    result.reason = unavailableBlockers.map((b) => b.reason).filter(Boolean).join("; ") || "N/A";
-  }
-
-  const selLower = String(selected).toLowerCase();
-  if (selLower === "commingle") {
-    result.barcode_type = "Manufacturer";
-  } else if (selLower === "uncommingle") {
-    result.barcode_type = "Amazon";
-  } else {
-    result.barcode_type = "Unknown";
-  }
-
-  if (options.length > 1) {
-    result.ui_state = "Multi Option";
-    result.selected_option = selLower === "commingle" ? "use manufacturer barcodes" : "use amazon barcodes";
-    result.confirmed_selection = selLower === "commingle" ? "use Manufacturer barcodes" : "use Amazon barcodes";
-    result.raw_value = result.confirmed_selection;
-  } else if (options.length === 1) {
-    result.ui_state = "Single Option";
-    result.raw_value =
-      selLower === "commingle" ? "Manufacturer Barcode Only" : "Amazon Barcode Only";
-  } else {
-    result.ui_state = "None";
-    result.raw_value = "N/A";
-  }
-
-  result.status = result.barcode_type !== "Unknown" ? "Success" : "Unknown";
-  return result;
-}
-
-async function checkSingleSku(item) {
-  const sku = item.sku;
-  const asin = item.asin || "";
-  const url = buildPreviewUrl(sku);
-
-  try {
-    const resp = await fetch(url, { credentials: "include" });
-    const html = await resp.text();
-    return parseInitialPayload(html, resp.url, sku, asin);
-  } catch (err) {
     return {
-      sku,
-      asin,
+      fatal: null,
+      rows: items.map((it) => makeErrorRow(it, "JSON_PARSE_ERROR", `JSON parse error: ${e.message}`)),
+    };
+  }
+
+  const conversions = payload && Array.isArray(payload.conversions) ? payload.conversions : [];
+  const byMsku = new Map();
+  for (const conv of conversions) {
+    const mskuVal = conv?.offer?.msku?.value;
+    if (mskuVal) {
+      byMsku.set(mskuVal.trim().toLowerCase(), conv);
+    }
+  }
+
+  const rows = items.map((item) => {
+    const conv = byMsku.get(item.sku.trim().toLowerCase());
+    if (!conv) {
+      return makeErrorRow(item, "SKU_NOT_IN_CATALOG", "SKU not found in active Seller Central inventory.");
+    }
+
+    const offer = conv.offer || {};
+    const outcome = conv.conversionOutcome || {};
+    const result = {
+      sku: item.sku,
+      asin: (offer.asin && offer.asin.value) || item.asin || "",
       barcode_type: "Unknown",
       raw_value: "N/A",
-      ui_state: "N/A",
+      ui_state: "Preview",
       selected_option: "N/A",
       confirmed_selection: "N/A",
       reason: "N/A",
-      status: "FETCH_ERROR",
-      error: err.message || String(err),
+      status: "Unknown",
+      error: "",
       checked_at: nowStr(),
+    };
+
+    const blockers = Array.isArray(outcome.conversionBlockers) ? outcome.conversionBlockers : [];
+    if (blockers.length > 0 && (!offer.comminglingOptions || offer.comminglingOptions.length === 0)) {
+      const reasons = blockers.map((b) => b.reason || b.code || JSON.stringify(b)).join("; ");
+      result.status = "BLOCKED";
+      result.reason = reasons;
+      result.error = reasons;
+      return result;
+    }
+
+    const options = Array.isArray(offer.comminglingOptions) ? offer.comminglingOptions : [];
+    const selected =
+      offer.initiallySelectedComminglingOption ||
+      offer.preselectedComminglingOption ||
+      options[0] ||
+      "";
+
+    const unavailableBlockers = Array.isArray(outcome.sortedUnavailableComminglingOptionBlockers)
+      ? outcome.sortedUnavailableComminglingOptionBlockers
+      : [];
+    if (unavailableBlockers.length > 0) {
+      result.reason = unavailableBlockers.map((b) => b.reason).filter(Boolean).join("; ") || "N/A";
+    }
+
+    const selLower = String(selected).toLowerCase();
+    if (selLower === "commingle") {
+      result.barcode_type = "Manufacturer";
+    } else if (selLower === "uncommingle") {
+      result.barcode_type = "Amazon";
+    }
+
+    if (options.length > 1) {
+      result.ui_state = "Multi Option";
+      result.selected_option = selLower === "commingle" ? "use manufacturer barcodes" : "use amazon barcodes";
+      result.confirmed_selection = selLower === "commingle" ? "use Manufacturer barcodes" : "use Amazon barcodes";
+      result.raw_value = result.confirmed_selection;
+    } else if (options.length === 1) {
+      result.ui_state = "Single Option";
+      result.raw_value =
+        selLower === "commingle" ? "Manufacturer Barcode Only" : "Amazon Barcode Only";
+    } else {
+      result.ui_state = "None";
+      result.raw_value = "N/A";
+    }
+
+    result.status = result.barcode_type !== "Unknown" ? "Success" : "Unknown";
+    return result;
+  });
+
+  return { fatal: null, rows };
+}
+
+async function checkChunk(items) {
+  const url = buildChunkUrl(items);
+  try {
+    const resp = await fetch(url, { credentials: "include" });
+    const html = await resp.text();
+    return parseChunkPayload(html, resp.url, resp.status, items);
+  } catch (err) {
+    return {
+      fatal: null,
+      rows: items.map((it) => makeErrorRow(it, "FETCH_ERROR", err.message || String(err))),
     };
   }
 }
 
-async function runBatch(skus, delaySec, workersCount) {
+async function runBatch(skus, delaySec) {
   activeLoopRunning = true;
   batchState = {
     running: true,
@@ -213,40 +241,50 @@ async function runBatch(skus, delaySec, workersCount) {
   await saveState();
   chrome.alarms.create("keepAlive", { periodInMinutes: 0.35 });
 
-  let cursor = 0;
-  const n = Math.max(1, Math.min(3, Number(workersCount) || 1));
+  // Split SKUs into safe chunks of 5 per request
+  const chunks = [];
+  for (let i = 0; i < skus.length; i += CHUNK_SIZE) {
+    chunks.push(skus.slice(i, i + CHUNK_SIZE));
+  }
 
-  async function workerLoop() {
-    while (!batchState.stopped) {
-      while (batchState.paused && !batchState.stopped) {
-        await sleep(300);
+  let processedCount = 0;
+
+  for (let c = 0; c < chunks.length; c++) {
+    if (batchState.stopped) break;
+    while (batchState.paused && !batchState.stopped) {
+      await sleep(300);
+    }
+    if (batchState.stopped) break;
+
+    let outcome = await checkChunk(chunks[c]);
+
+    // Auto-backoff once if rate-limited (HTTP 429/503)
+    if (outcome.fatal === "RATE_LIMITED") {
+      await jitterSleep(30);
+      if (!batchState.stopped) {
+        outcome = await checkChunk(chunks[c]);
       }
-      if (batchState.stopped) break;
+    }
 
-      const idx = cursor++;
-      if (idx >= skus.length) break;
+    batchState.results.push(...outcome.rows);
+    processedCount += chunks[c].length;
+    await saveState();
 
-      const res = await checkSingleSku(skus[idx]);
-      batchState.results.push(res);
+    if (outcome.fatal === "LOGIN_REQUIRED" || outcome.fatal === "CAPTCHA_DETECTED" || outcome.fatal === "RATE_LIMITED") {
+      batchState.stopped = true;
       await saveState();
+      break;
+    }
 
-      if (idx === 0 && (res.status === "LOGIN_REQUIRED" || res.status === "CAPTCHA_DETECTED")) {
-        batchState.stopped = true;
-        await saveState();
-        break;
-      }
-
-      if (cursor < skus.length && !batchState.stopped) {
-        await responsiveSleep(delaySec);
+    if (c < chunks.length - 1 && !batchState.stopped) {
+      // Take a 20-second human breather every 50 SKUs
+      if (processedCount % 50 === 0) {
+        await jitterSleep(20);
+      } else {
+        await jitterSleep(delaySec);
       }
     }
   }
-
-  const workers = [];
-  for (let i = 0; i < n; i++) {
-    workers.push(workerLoop());
-  }
-  await Promise.all(workers);
 
   batchState.running = false;
   activeLoopRunning = false;
@@ -261,7 +299,7 @@ chrome.runtime.onMessageExternal.addListener((msg, sender, sendResponse) => {
     await loadState();
 
     if (msg.action === "PING") {
-      sendResponse({ ok: true, version: "1.0.1" });
+      sendResponse({ ok: true, version: "1.1.0" });
       return;
     }
 
@@ -270,13 +308,12 @@ chrome.runtime.onMessageExternal.addListener((msg, sender, sendResponse) => {
         sendResponse({ ok: false, error: "Batch already running." });
         return;
       }
-      runBatch(msg.skus || [], msg.delaySec ?? 8, msg.workers ?? 1);
+      runBatch(msg.skus || [], msg.delaySec ?? 5);
       sendResponse({ ok: true });
       return;
     }
 
     if (msg.action === "GET_PROGRESS") {
-      // If service worker was killed mid-run by Chrome, mark as stopped so UI preserves collected rows
       if (batchState.running && !activeLoopRunning) {
         batchState.running = false;
         batchState.stopped = true;
@@ -309,5 +346,5 @@ chrome.runtime.onMessageExternal.addListener((msg, sender, sendResponse) => {
     }
   })();
 
-  return true; // Keep message channel open for async sendResponse
+  return true;
 });
