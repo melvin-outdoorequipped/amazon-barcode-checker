@@ -278,10 +278,11 @@ function updateKpis() {
     mfg += b.results.filter((r) => r.barcode_type === "Manufacturer").length;
     amz += b.results.filter((r) => r.barcode_type === "Amazon").length;
   }
-  document.getElementById("kpiBatches").textContent = batches.length;
-  document.getElementById("kpiChecked").textContent = checked;
-  document.getElementById("kpiMfg").textContent = mfg;
-  document.getElementById("kpiAmz").textContent = amz;
+  const fmt = (n) => n.toLocaleString("en-US");
+  document.getElementById("kpiBatches").textContent = fmt(batches.length);
+  document.getElementById("kpiChecked").textContent = fmt(checked);
+  document.getElementById("kpiMfg").textContent = fmt(mfg);
+  document.getElementById("kpiAmz").textContent = fmt(amz);
 }
 
 function renderTable() {
@@ -312,14 +313,14 @@ function renderTable() {
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td>
-        <div style="font-weight:600;">${escapeHtml(b.importName)}</div>
-        <div class="sub-id">${escapeHtml(b.batchId)} · ${b.totalItems} SKUs</div>
+        <div class="b-name">${escapeHtml(b.importName)}</div>
+        <div class="sub-id">${escapeHtml(b.batchId)} · ${b.totalItems.toLocaleString("en-US")} SKUs</div>
       </td>
-      <td style="color:var(--muted); font-size:12.5px;">${escapeHtml(b.dateImported)}</td>
+      <td class="cell-date">${escapeHtml(b.dateImported)}</td>
       <td>
         <div class="bar-wrap">
           <div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div>
-          <div class="bar-meta">${done} / ${b.totalItems} (${pct}%)</div>
+          <div class="bar-meta"><span>${done} / ${b.totalItems}</span><span class="pct">${pct}%</span></div>
         </div>
       </td>
       <td><span class="tag ${tagClass}">${escapeHtml(b.status)}</span></td>
@@ -375,6 +376,12 @@ window.openBatchModal = function (batchId) {
   document.getElementById("viewModal").classList.add("open");
 };
 
+function barcodeBadge(type) {
+  const t = String(type || "");
+  const cls = t === "Manufacturer" ? "bc-mfg" : t === "Amazon" ? "bc-amz" : "bc-unk";
+  return `<span class="bc ${cls}">${escapeHtml(t || "Unknown")}</span>`;
+}
+
 function renderModalContent(b) {
   document.getElementById("modalTitle").textContent = `${b.importName} — ${b.batchId}`;
   const stopBtn = document.getElementById("modalStopBtn");
@@ -398,15 +405,16 @@ function renderModalContent(b) {
   const tbody = document.getElementById("modalTableBody");
   tbody.innerHTML = "";
   for (const r of b.results) {
+    const ok = r.status === "Success";
     const tr = document.createElement("tr");
     tr.innerHTML = `
-      <td><strong>${escapeHtml(r.sku)}</strong></td>
-      <td>${escapeHtml(r.asin)}</td>
-      <td>${escapeHtml(r.barcode_type)}</td>
+      <td class="mono"><strong>${escapeHtml(r.sku)}</strong></td>
+      <td class="mono">${escapeHtml(r.asin)}</td>
+      <td>${barcodeBadge(r.barcode_type)}</td>
       <td>${escapeHtml(r.ui_state)}</td>
-      <td>${escapeHtml(r.raw_value)}</td>
+      <td class="mono">${escapeHtml(r.raw_value)}</td>
       <td>${escapeHtml(r.reason)}</td>
-      <td>${escapeHtml(r.status)}</td>
+      <td><span class="${ok ? "st-ok" : "st-bad"}">${escapeHtml(r.status)}</span></td>
       <td style="color:var(--red)">${escapeHtml(r.error)}</td>
     `;
     tbody.appendChild(tr);
