@@ -239,11 +239,14 @@ function startPolling(batchId) {
       const batch = batches.find((b) => b.batchId === batchId);
       if (!batch) return;
 
-      batch.results = state.results || [];
+      if (Array.isArray(state.results) && state.results.length >= batch.results.length) {
+        batch.results = state.results;
+      }
       batch.dateUpdated = formatNow();
 
       if (!state.running) {
-        batch.status = state.stopped && batch.results.length < batch.totalItems ? "Stopped" : "Completed";
+        batch.status =
+          batch.results.length < batch.totalItems ? "Stopped" : "Completed";
         activeBatchId = null;
         document.getElementById("activeControls").style.display = "none";
         clearInterval(pollTimer);
@@ -258,7 +261,6 @@ function startPolling(batchId) {
     } catch (_) {}
   }, 600);
 }
-
 // ---------------------------------------------------------------------------
 // Render KPIs & Audit Table
 // ---------------------------------------------------------------------------
