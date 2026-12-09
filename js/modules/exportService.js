@@ -1,6 +1,8 @@
 // Exports a batch's results to an .xlsx download via SheetJS.
 import { toSafeFilename } from "../utils/formatters.js";
 
+// Exports a batch's results to an .xlsx download via SheetJS.
+
 const toRow = (result) => ({
   SKU: result.sku,
   ASIN: result.asin,
@@ -24,7 +26,7 @@ export function exportBatchToXlsx(batch) {
 
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(batch.results.map(toRow)), "Results");
-  const filename = `${toSafeFilename(batch.importName)}_${batch.batchId}.xlsx`;
+  const filename = `${batch.batchId}.xlsx`;
   XLSX.writeFile(workbook, filename);
   return { ok: true, filename };
 }
