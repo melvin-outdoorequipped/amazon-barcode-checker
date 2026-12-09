@@ -2,364 +2,511 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Amazon Barcode Checker</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234f46e5'/%3E%3Cpath d='M7 9h2v14H7zm4 0h1v14h-1zm3 0h3v14h-3zm5 0h1v14h-1zm3 0h3v14h-3z' fill='%23ffffff'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
   <style>
     :root {
-      --bg: #f4f5f7;
+      --bg: #f8fafc;
       --surface: #ffffff;
       --surface-alt: #f8fafc;
-      --border: #e2e8f0;
+      --surface-hover: #f3f4f6;
+      --border: #e5e7eb;
+      --border-strong: #d1d5db;
       --text: #0f172a;
+      --text-2: #334155;
       --muted: #64748b;
+      --faint: #94a3b8;
+
       --accent: #4f46e5;
       --accent-hover: #4338ca;
       --accent-soft: #eef2ff;
-      --green: #059669;
+      --accent-border: #c7d2fe;
+      --ring: 0 0 0 3px rgba(79, 70, 229, 0.12);
+
+      --green: #047857;
+      --green-dot: #10b981;
       --green-soft: #ecfdf5;
-      --amber: #d97706;
+      --green-border: #a7f3d0;
+      --amber: #b45309;
+      --amber-dot: #f59e0b;
       --amber-soft: #fffbeb;
-      --red: #dc2626;
-      --red-soft: #fef2f2;
+      --amber-border: #fde68a;
+      --red: #be123c;
+      --red-dot: #f43f5e;
+      --red-soft: #fff1f2;
+      --red-border: #fecdd3;
+
+      --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 6px 16px -4px rgba(15, 23, 42, 0.08), 0 2px 6px -2px rgba(15, 23, 42, 0.05);
+      --shadow-lg: 0 24px 48px -12px rgba(15, 23, 42, 0.22);
+
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
     }
 
     * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
     body {
       margin: 0;
       background: var(--bg);
       color: var(--text);
-      font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
-      line-height: 1.45;
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      font-feature-settings: "cv11", "ss01";
+    }
+    button { font-family: inherit; }
+
+    .num, .kpi-val, .bar-meta, .dialog-bar, td.mono, .sub-id, time {
+      font-variant-numeric: tabular-nums;
+    }
+    .mono, code, .sub-id, td.mono, #extIdInput, #skuInput {
+      font-family: var(--mono);
     }
 
-    /* Top Navigation Bar */
+    /* ------------------------------------------------------------------ */
+    /* Navbar                                                              */
+    /* ------------------------------------------------------------------ */
     .navbar {
-      background: var(--surface);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(255, 255, 255, 0.78);
+      -webkit-backdrop-filter: saturate(180%) blur(8px);
+      backdrop-filter: saturate(180%) blur(8px);
       border-bottom: 1px solid var(--border);
-      padding: 14px 28px;
+      padding: 12px 28px;
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 16px;
       flex-wrap: wrap;
     }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
+    .brand { display: flex; align-items: center; gap: 12px; }
     .brand-icon {
-      width: 32px;
-      height: 32px;
-      border-radius: 8px;
-      background: var(--accent);
+      width: 34px; height: 34px;
+      border-radius: 9px;
+      background: linear-gradient(180deg, #6366f1 0%, #4f46e5 100%);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.25), 0 1px 2px rgba(79,70,229,0.4);
+      display: grid; place-items: center;
       color: #fff;
-      display: grid;
-      place-items: center;
-      font-weight: 700;
-      font-size: 14px;
     }
-    .brand-title { font-size: 16px; font-weight: 700; }
-    .brand-sub { font-size: 12px; color: var(--muted); }
+    .brand-title { font-size: 14.5px; font-weight: 650; letter-spacing: -0.01em; line-height: 1.2; }
+    .brand-sub { font-size: 12px; color: var(--muted); line-height: 1.3; }
 
-    .nav-actions {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
+    .nav-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
-    .bridge-box {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      background: var(--surface-alt);
-      border: 1px solid var(--border);
-      padding: 5px 8px;
-      border-radius: 8px;
-    }
-    .bridge-box input {
-      border: none;
-      background: transparent;
-      font-size: 12.5px;
-      width: 220px;
-      outline: none;
-      color: var(--text);
-    }
     .btn-ghost {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
       background: var(--surface);
       border: 1px solid var(--border);
-      color: var(--text);
+      color: var(--text-2);
       padding: 6px 12px;
-      border-radius: 6px;
-      font-size: 12px;
-      font-weight: 600;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 550;
+      line-height: 1.4;
       cursor: pointer;
-    }
-    .btn-ghost:hover { background: #f1f5f9; }
-    .btn-download {
       text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: var(--accent-soft);
-      color: var(--accent);
-      border-color: #c7d2fe;
+      box-shadow: var(--shadow-xs);
+      transition: background .15s, border-color .15s, box-shadow .15s, color .15s;
     }
-    .btn-download:hover { background: #e0e7ff; }
+    .btn-ghost:hover { background: var(--surface-hover); border-color: var(--border-strong); color: var(--text); }
+    .btn-ghost:focus-visible { outline: none; box-shadow: var(--ring); border-color: var(--accent); }
+    .btn-ghost svg { width: 14px; height: 14px; flex: none; }
+    .btn-download { color: var(--accent); background: var(--accent-soft); border-color: var(--accent-border); }
+    .btn-download:hover { background: #e0e7ff; border-color: #a5b4fc; color: var(--accent-hover); }
 
-    .pill-status {
-      font-size: 12px;
-      font-weight: 600;
-      padding: 3px 9px;
+    .bridge-box {
+      display: flex; align-items: center; gap: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px 3px 3px 10px;
+      box-shadow: var(--shadow-xs);
+      transition: border-color .15s, box-shadow .15s;
+    }
+    .bridge-box:focus-within { border-color: var(--accent); box-shadow: var(--ring); }
+    .bridge-box > svg { width: 14px; height: 14px; color: var(--faint); flex: none; }
+    .bridge-box input {
+      border: none; background: transparent; outline: none;
+      width: 190px; font-size: 12px; color: var(--text);
+      padding: 4px 0;
+    }
+    .bridge-box input::placeholder { color: var(--faint); font-family: var(--sans); }
+    .bridge-box .btn-ghost { padding: 4px 10px; border-radius: 7px; box-shadow: none; }
+
+    /* Status pills (dot via ::before) */
+    .pill-status, .tag {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 11.5px; font-weight: 600; line-height: 1;
+      padding: 5px 9px 5px 8px;
       border-radius: 999px;
+      border: 1px solid transparent;
+      white-space: nowrap;
     }
-    .pill-ok { background: var(--green-soft); color: var(--green); }
-    .pill-err { background: var(--red-soft); color: var(--red); }
+    .pill-status::before, .tag::before {
+      content: "";
+      width: 6px; height: 6px; border-radius: 50%;
+      background: currentColor; flex: none;
+    }
+    .pill-ok   { background: var(--green-soft); color: var(--green); border-color: var(--green-border); }
+    .pill-ok::before { background: var(--green-dot); box-shadow: 0 0 0 3px rgba(16,185,129,.18); }
+    .pill-err  { background: var(--red-soft); color: var(--red); border-color: var(--red-border); }
+    .pill-err::before { background: var(--red-dot); }
 
-    /* Main Container */
-    .shell {
-      max-width: 1320px;
-      margin: 24px auto;
-      padding: 0 24px;
+    .tag-done { background: var(--green-soft); color: var(--green); border-color: var(--green-border); }
+    .tag-done::before { background: var(--green-dot); }
+    .tag-run  { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-border); }
+    .tag-run::before { background: var(--accent); animation: pulse 1.6s ease-in-out infinite; }
+    .tag-stop { background: var(--amber-soft); color: var(--amber); border-color: var(--amber-border); }
+    .tag-stop::before { background: var(--amber-dot); }
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(79,70,229,.45); }
+      50%      { box-shadow: 0 0 0 4px rgba(79,70,229,0); }
     }
 
-    /* Top KPI Strip */
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 16px;
-      margin-bottom: 22px;
-    }
+    /* ------------------------------------------------------------------ */
+    /* Layout                                                              */
+    /* ------------------------------------------------------------------ */
+    .shell { max-width: 1360px; margin: 0 auto; padding: 28px 28px 56px; }
+
+    .page-head { margin-bottom: 20px; }
+    .page-head h1 { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: -0.02em; }
+    .page-head p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+
+    /* KPI */
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 22px; }
     .kpi-card {
+      position: relative;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 12px;
-      padding: 16px 20px;
+      padding: 16px 18px 15px;
+      box-shadow: var(--shadow-xs);
+      transition: box-shadow .2s, transform .2s, border-color .2s;
     }
-    .kpi-label { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
-    .kpi-val { font-size: 24px; font-weight: 700; margin-top: 4px; }
+    .kpi-card:hover { box-shadow: var(--shadow-md); transform: translateY(-1px); border-color: var(--border-strong); }
+    .kpi-top { display: flex; align-items: center; justify-content: space-between; }
+    .kpi-label { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.07em; }
+    .kpi-icon {
+      width: 26px; height: 26px; border-radius: 7px;
+      display: grid; place-items: center;
+      background: #f1f5f9; color: var(--muted);
+    }
+    .kpi-icon svg { width: 14px; height: 14px; }
+    .kpi-val { font-size: 28px; font-weight: 650; letter-spacing: -0.03em; margin-top: 8px; line-height: 1.1; }
+    .kpi-card.mfg .kpi-icon { background: var(--green-soft); color: var(--green); }
+    .kpi-card.amz .kpi-icon { background: var(--accent-soft); color: var(--accent); }
+    .kpi-card.mfg::after, .kpi-card.amz::after {
+      content: ""; position: absolute; left: 18px; right: 18px; bottom: 0; height: 2px; border-radius: 2px 2px 0 0;
+      opacity: .85;
+    }
+    .kpi-card.mfg::after { background: var(--green-dot); }
+    .kpi-card.amz::after { background: var(--accent); }
 
-    /* Two-Column Workspace */
-    .workspace {
-      display: grid;
-      grid-template-columns: 380px 1fr;
-      gap: 22px;
-      align-items: start;
-    }
+    .workspace { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 22px; align-items: start; }
+    .workspace > aside { position: sticky; top: 84px; }
     @media (max-width: 960px) {
       .workspace { grid-template-columns: 1fr; }
+      .workspace > aside { position: static; }
       .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .navbar, .shell { padding-left: 16px; padding-right: 16px; }
+    }
+    @media (max-width: 560px) {
+      .bridge-box input { width: 130px; }
     }
 
     .panel {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 12px;
+      box-shadow: var(--shadow-xs);
       overflow: hidden;
     }
     .panel-head {
-      padding: 15px 20px;
+      padding: 14px 20px;
       border-bottom: 1px solid var(--border);
-      font-weight: 700;
-      font-size: 14px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
+      font-weight: 600; font-size: 13.5px; letter-spacing: -0.005em;
+      display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
     }
-    .panel-body { padding: 18px 20px; }
+    .panel-head .sub { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 8px; }
+    .panel-body { padding: 18px 20px 20px; }
 
-    /* Form Controls */
-    .group { margin-bottom: 15px; }
-    .group label {
-      display: block;
-      font-size: 12.5px;
-      font-weight: 600;
-      margin-bottom: 6px;
-      color: #334155;
+    /* ------------------------------------------------------------------ */
+    /* Form                                                                */
+    /* ------------------------------------------------------------------ */
+    .group { margin-bottom: 16px; }
+    .group label, .group > .lbl {
+      display: block; font-size: 12px; font-weight: 600; margin-bottom: 6px; color: var(--text-2);
     }
     .ctrl {
       width: 100%;
-      padding: 9px 12px;
+      padding: 8px 11px;
       border: 1px solid var(--border);
       border-radius: 8px;
+      font-family: var(--sans);
       font-size: 13px;
       background: var(--surface);
       color: var(--text);
       outline: none;
-      transition: border-color 0.15s;
+      box-shadow: var(--shadow-xs);
+      transition: border-color .15s, box-shadow .15s;
     }
-    .ctrl:focus { border-color: var(--accent); }
+    .ctrl:hover { border-color: var(--border-strong); }
+    .ctrl:focus { border-color: var(--accent); box-shadow: var(--ring); }
+    .ctrl::placeholder { color: var(--faint); }
+    select.ctrl, .toolbar select {
+      appearance: none; -webkit-appearance: none;
+      padding-right: 30px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      cursor: pointer;
+    }
     textarea.ctrl {
-      min-height: 125px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      min-height: 140px;
+      font-family: var(--mono);
       font-size: 12.5px;
+      line-height: 1.75;
       resize: vertical;
     }
     .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 
-    /* Dropzone */
     .dropzone {
-      border: 1.5px dashed #cbd5e1;
-      border-radius: 8px;
-      padding: 12px;
+      display: flex !important; flex-direction: column; align-items: center; gap: 6px;
+      border: 1.5px dashed var(--border-strong);
+      border-radius: 10px;
+      padding: 16px 12px;
+      margin: 0 !important;
       text-align: center;
       background: var(--surface-alt);
       cursor: pointer;
-      font-size: 12.5px;
-      color: var(--muted);
-      transition: border-color 0.15s, background 0.15s;
+      font-size: 12.5px; font-weight: 500 !important;
+      color: var(--muted) !important;
+      transition: border-color .15s, background .15s, color .15s, box-shadow .15s;
     }
-    .dropzone:hover { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+    .dropzone svg { width: 20px; height: 20px; color: var(--faint); transition: color .15s, transform .15s; }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--accent); background: var(--accent-soft); color: var(--accent) !important;
+    }
+    .dropzone:hover svg, .dropzone.dragover svg { color: var(--accent); transform: translateY(-1px); }
+    .dropzone.dragover { box-shadow: var(--ring); }
     .dropzone input { display: none; }
+    .dropzone .hint { font-size: 11px; color: var(--faint); font-weight: 400; }
 
     .btn-primary {
       width: 100%;
-      background: var(--accent);
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      background: linear-gradient(180deg, #5b54ee 0%, #4f46e5 100%);
       color: #fff;
-      border: none;
-      border-radius: 8px;
-      padding: 11px;
-      font-size: 13.5px;
-      font-weight: 600;
+      border: 1px solid #4338ca;
+      border-radius: 9px;
+      padding: 10px 14px;
+      font-size: 13.5px; font-weight: 600;
       cursor: pointer;
-      transition: background 0.15s;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 1px 2px rgba(79,70,229,0.35);
+      transition: background .15s, box-shadow .15s, transform .05s;
     }
-    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-primary svg { width: 14px; height: 14px; }
+    .btn-primary:hover { background: linear-gradient(180deg, #4f46e5 0%, #4338ca 100%); }
+    .btn-primary:active { transform: translateY(1px); }
+    .btn-primary:focus-visible { outline: none; box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), var(--ring); }
 
-    .active-controls {
-      display: none;
-      gap: 8px;
-      margin-top: 10px;
-    }
-    .active-controls button {
-      flex: 1;
-      padding: 9px;
-    }
-    .btn-stop {
-      color: var(--red);
-      border-color: #fecaca;
-      background: var(--red-soft);
-    }
-    .btn-stop:hover { background: #fee2e2; }
+    .active-controls { display: none; gap: 8px; margin-top: 10px; }
+    .active-controls button { flex: 1; padding: 8px; }
+    .btn-stop { color: var(--red); border-color: var(--red-border); background: var(--red-soft); }
+    .btn-stop:hover { background: #ffe4e6; border-color: #fda4af; color: var(--red); }
 
-    /* Right Panel Toolbar & Table */
-    .toolbar {
-      display: flex;
-      gap: 10px;
-      align-items: center;
-      flex-wrap: wrap;
+    /* ------------------------------------------------------------------ */
+    /* Table                                                               */
+    /* ------------------------------------------------------------------ */
+    .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .search { position: relative; }
+    .search svg {
+      position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+      width: 14px; height: 14px; color: var(--faint); pointer-events: none;
     }
     .toolbar input, .toolbar select {
       padding: 6px 11px;
       border: 1px solid var(--border);
-      border-radius: 7px;
+      border-radius: 8px;
+      font-family: var(--sans);
       font-size: 12.5px;
-      background: var(--surface-alt);
+      background-color: var(--surface);
+      color: var(--text);
       outline: none;
+      box-shadow: var(--shadow-xs);
+      transition: border-color .15s, box-shadow .15s;
     }
+    .toolbar .search input { padding-left: 30px; width: 220px; }
+    .toolbar input:focus, .toolbar select:focus { border-color: var(--accent); box-shadow: var(--ring); }
 
     .table-scroll { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th {
       background: var(--surface-alt);
       color: var(--muted);
-      font-weight: 600;
-      font-size: 11.5px;
-      text-transform: uppercase;
-      letter-spacing: 0.03em;
-      padding: 11px 16px;
+      font-weight: 600; font-size: 11px;
+      text-transform: uppercase; letter-spacing: 0.06em;
+      padding: 10px 18px;
       text-align: left;
       border-bottom: 1px solid var(--border);
       white-space: nowrap;
     }
     td {
-      padding: 13px 16px;
+      padding: 14px 18px;
       border-bottom: 1px solid var(--border);
       vertical-align: middle;
     }
+    tbody tr { transition: background .12s; }
     tbody tr:last-child td { border-bottom: none; }
-    tbody tr:hover { background: #f8fafc; }
+    tbody tr:hover { background: #fafafa; }
 
-    .sub-id { font-size: 11.5px; color: var(--muted); font-family: monospace; }
-    .tag {
-      display: inline-flex;
-      align-items: center;
-      padding: 3px 10px;
+    .b-name { font-weight: 600; letter-spacing: -0.005em; }
+    .sub-id { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+    .cell-date { color: var(--muted); font-size: 12.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+    .bar-wrap { min-width: 150px; max-width: 190px; }
+    .bar-bg { height: 6px; background: #eef0f4; border-radius: 999px; overflow: hidden; }
+    .bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #6366f1, #4f46e5);
       border-radius: 999px;
-      font-size: 11.5px;
-      font-weight: 600;
+      transition: width .5s cubic-bezier(.22,.9,.3,1);
     }
-    .tag-done { background: var(--green-soft); color: var(--green); }
-    .tag-run { background: var(--accent-soft); color: var(--accent); }
-    .tag-stop { background: var(--amber-soft); color: var(--amber); }
+    .bar-meta { font-size: 11.5px; color: var(--muted); margin-top: 5px; display: flex; justify-content: space-between; gap: 8px; }
+    .bar-meta .pct { color: var(--text-2); font-weight: 600; }
 
-    .bar-wrap { width: 130px; }
-    .bar-bg { height: 6px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
-    .bar-fill { height: 100%; background: var(--accent); transition: width 0.3s ease; }
-    .bar-meta { font-size: 11px; color: var(--muted); margin-top: 4px; }
-
-    .btn-group { display: flex; gap: 6px; }
+    .btn-group { display: flex; gap: 4px; flex-wrap: wrap; }
     .icon-btn {
       padding: 5px 9px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      border-radius: 6px;
-      font-size: 12px;
+      border: 1px solid transparent;
+      background: transparent;
+      border-radius: 7px;
+      font-size: 12px; font-weight: 550;
       cursor: pointer;
-      color: #334155;
-      font-weight: 500;
-    }
-    .icon-btn:hover { background: #f1f5f9; }
-    .icon-btn.del { color: var(--red); border-color: #fecaca; background: var(--red-soft); }
-    .icon-btn.del:hover { background: #fee2e2; }
-
-    .empty-state {
-      text-align: center;
-      padding: 48px 20px;
       color: var(--muted);
-      font-size: 13.5px;
+      transition: background .12s, color .12s, border-color .12s, box-shadow .12s;
     }
+    .icon-btn:hover { background: var(--surface); border-color: var(--border); color: var(--text); box-shadow: var(--shadow-xs); }
+    .icon-btn:focus-visible { outline: none; border-color: var(--accent); box-shadow: var(--ring); }
+    .icon-btn.del:hover { background: var(--red-soft); border-color: var(--red-border); color: var(--red); }
+    /* Stop (running only) reads as an active control */
+    .icon-btn.del { color: #9f1239; }
+    .dialog-head .icon-btn { border-color: var(--border); background: var(--surface); color: var(--text-2); box-shadow: var(--shadow-xs); }
+    .dialog-head .icon-btn:hover { background: var(--surface-hover); }
+    .dialog-head .icon-btn.del { color: var(--red); background: var(--red-soft); border-color: var(--red-border); }
 
-    /* Modals */
-    .overlay {
-      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5);
-      display: none; align-items: center; justify-content: center; z-index: 100;
+    .empty-state { text-align: center; padding: 64px 24px 72px; color: var(--muted); font-size: 13px; }
+    .empty-icon {
+      width: 52px; height: 52px; margin: 0 auto 14px;
+      border-radius: 14px;
+      background: linear-gradient(180deg, #fff, #f1f5f9);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      display: grid; place-items: center; color: var(--faint);
     }
-    .overlay.open { display: flex; }
+    .empty-icon svg { width: 24px; height: 24px; }
+    .empty-title { color: var(--text); font-weight: 600; font-size: 14px; margin-bottom: 4px; }
+
+    /* Barcode type badges (used in modal table) */
+    .bc {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 8px; border-radius: 6px;
+      font-size: 11.5px; font-weight: 600; line-height: 1.2;
+      border: 1px solid transparent;
+    }
+    .bc-mfg { background: var(--green-soft); color: var(--green); border-color: var(--green-border); }
+    .bc-amz { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-border); }
+    .bc-unk { background: #f1f5f9; color: var(--muted); border-color: var(--border); }
+    .st-ok  { color: var(--green); font-weight: 600; font-size: 12px; }
+    .st-bad { color: var(--red); font-weight: 600; font-size: 12px; }
+
+    /* ------------------------------------------------------------------ */
+    /* Modals                                                              */
+    /* ------------------------------------------------------------------ */
+    .overlay {
+      position: fixed; inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      -webkit-backdrop-filter: blur(4px);
+      backdrop-filter: blur(4px);
+      display: none; align-items: center; justify-content: center;
+      z-index: 100;
+      padding: 16px;
+    }
+    .overlay.open { display: flex; animation: fade .16s ease-out; }
+    .overlay.open .dialog { animation: pop .2s cubic-bezier(.2,.9,.3,1.05); }
+    @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes pop { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+
     .dialog {
       background: var(--surface);
-      border-radius: 12px;
-      width: 92%;
-      max-width: 1060px;
-      max-height: 84vh;
-      display: flex;
-      flex-direction: column;
-      box-shadow: 0 20px 25px -5px rgba(0,0,0,0.15);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      width: 100%;
+      max-width: 1100px;
+      max-height: 86vh;
+      display: flex; flex-direction: column;
+      box-shadow: var(--shadow-lg);
       overflow: hidden;
     }
     .dialog-head {
-      padding: 16px 20px;
+      padding: 14px 20px;
       border-bottom: 1px solid var(--border);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      background: var(--surface);
     }
+    .dialog-head strong { font-size: 14px; font-weight: 650; letter-spacing: -0.01em; }
     .dialog-bar {
       padding: 10px 20px;
       background: var(--surface-alt);
       border-bottom: 1px solid var(--border);
-      display: flex;
-      gap: 20px;
-      font-size: 12.5px;
+      display: flex; gap: 22px; flex-wrap: wrap;
+      font-size: 12.5px; color: var(--muted);
     }
-    .dialog-body { overflow-y: auto; flex: 1; }
+    .dialog-bar strong { color: var(--text); font-weight: 650; margin-left: 2px; }
+    .dialog-body { overflow: auto; flex: 1; }
+    .dialog-body thead th {
+      position: sticky; top: 0; z-index: 2;
+      background: #fafafa;
+      box-shadow: 0 1px 0 var(--border);
+      border-bottom: none;
+    }
+    .dialog-body td { padding: 11px 18px; font-size: 12.5px; }
+    .dialog-body td.mono { font-size: 12px; }
+
     code {
-      background: #f1f5f9;
-      padding: 2px 6px;
-      border-radius: 4px;
-      font-size: 12.5px;
+      font-family: var(--mono);
+      background: #f1f5f9; border: 1px solid var(--border);
+      padding: 1px 6px; border-radius: 5px; font-size: 12px; color: var(--text-2);
+    }
+
+    .guide { padding: 20px 22px 22px; font-size: 13.5px; color: var(--text-2); line-height: 1.6; }
+    .guide ol { margin: 0; padding: 0; list-style: none; counter-reset: step; }
+    .guide li { counter-increment: step; position: relative; padding-left: 34px; margin-bottom: 14px; }
+    .guide li:last-child { margin-bottom: 0; }
+    .guide li::before {
+      content: counter(step);
+      position: absolute; left: 0; top: 1px;
+      width: 22px; height: 22px; border-radius: 50%;
+      background: var(--accent-soft); color: var(--accent);
+      border: 1px solid var(--accent-border);
+      font-size: 11.5px; font-weight: 650;
+      display: grid; place-items: center;
+      font-variant-numeric: tabular-nums;
+    }
+    .guide strong { color: var(--text); font-weight: 600; }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
     }
   </style>
 </head>
@@ -368,21 +515,28 @@
   <!-- Top Navbar -->
   <header class="navbar">
     <div class="brand">
-      <div class="brand-icon">AB</div>
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M3 5h2v14H3zm4 0h1v14H7zm3 0h3v14h-3zm5 0h1v14h-1zm3 0h3v14h-3z"/></svg>
+      </div>
       <div>
         <div class="brand-title">Amazon Barcode Checker</div>
-        <div class="brand-sub">Seller Central Read-Only Eligibility Audit</div>
+        <div class="brand-sub">Seller Central read-only eligibility audit</div>
       </div>
     </div>
 
     <div class="nav-actions">
       <a href="./amazon-barcode-checker.zip" download class="btn-ghost btn-download">
-        ⬇ Download Extension (.zip)
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+        Download Extension (.zip)
       </a>
-      <button class="btn-ghost" id="btnHelpInstall">Setup Guide</button>
+      <button class="btn-ghost" id="btnHelpInstall">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/></svg>
+        Setup Guide
+      </button>
 
       <div class="bridge-box">
-        <input type="text" id="extIdInput" placeholder="Chrome Extension ID..." />
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
+        <input type="text" id="extIdInput" placeholder="Chrome Extension ID" spellcheck="false" autocomplete="off" />
         <button class="btn-ghost" id="btnConnect">Pair</button>
         <span id="connStatus" class="pill-status pill-err">Disconnected</span>
       </div>
@@ -390,40 +544,56 @@
   </header>
 
   <main class="shell">
-    <!-- Summary KPI Cards -->
+    <div class="page-head">
+      <h1>SKU barcode audit</h1>
+      <p>Check whether each SKU is using a manufacturer or Amazon barcode in Seller Central.</p>
+    </div>
+
+    <!-- KPI strip -->
     <section class="kpi-grid">
       <div class="kpi-card">
-        <div class="kpi-label">Total Audits</div>
+        <div class="kpi-top">
+          <div class="kpi-label">Total Audits</div>
+          <div class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></div>
+        </div>
         <div class="kpi-val" id="kpiBatches">0</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">SKUs Checked</div>
+        <div class="kpi-top">
+          <div class="kpi-label">SKUs Checked</div>
+          <div class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.7zM3.3 7 12 12l8.7-5M12 22V12"/></svg></div>
+        </div>
         <div class="kpi-val" id="kpiChecked">0</div>
       </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Manufacturer Barcode</div>
-        <div class="kpi-val" style="color: var(--green);" id="kpiMfg">0</div>
+      <div class="kpi-card mfg">
+        <div class="kpi-top">
+          <div class="kpi-label">Manufacturer Barcode</div>
+          <div class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div>
+        </div>
+        <div class="kpi-val" id="kpiMfg">0</div>
       </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Amazon Barcode</div>
-        <div class="kpi-val" style="color: var(--accent);" id="kpiAmz">0</div>
+      <div class="kpi-card amz">
+        <div class="kpi-top">
+          <div class="kpi-label">Amazon Barcode</div>
+          <div class="kpi-icon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5h2v14H3zm4 0h1v14H7zm3 0h3v14h-3zm5 0h1v14h-1zm3 0h3v14h-3z"/></svg></div>
+        </div>
+        <div class="kpi-val" id="kpiAmz">0</div>
       </div>
     </section>
 
-    <!-- Two-Column Workspace -->
     <div class="workspace">
-      <!-- Left: New Audit Configuration -->
+      <!-- Left: new audit -->
       <aside class="panel">
         <div class="panel-head">New SKU Audit</div>
         <div class="panel-body">
           <div class="group">
-            <label>Batch Label</label>
+            <label for="importNameInput">Batch Label</label>
             <input type="text" id="importNameInput" class="ctrl" placeholder="e.g. Q4 Restock SKUs" />
           </div>
 
           <div class="group row-2">
             <div>
-              <label>Request Delay</label>
+              <label for="delaySelect">Request Delay</label>
               <select id="delaySelect" class="ctrl">
                 <option value="2">2 sec</option>
                 <option value="5">5 sec</option>
@@ -432,7 +602,7 @@
               </select>
             </div>
             <div>
-              <label>Concurrency</label>
+              <label for="workersSelect">Concurrency</label>
               <select id="workersSelect" class="ctrl">
                 <option value="1" selected>1 Worker</option>
                 <option value="2">2 Workers</option>
@@ -442,18 +612,23 @@
           </div>
 
           <div class="group">
-            <label>Paste Merchant SKUs</label>
-            <textarea id="skuInput" class="ctrl" placeholder="510MEF 100R&#10;MTH-MT2560_9.5_D-V2"></textarea>
+            <label for="skuInput">Paste Merchant SKUs</label>
+            <textarea id="skuInput" class="ctrl" spellcheck="false" placeholder="510MEF 100R&#10;MTH-MT2560_9.5_D-V2"></textarea>
           </div>
 
           <div class="group">
-            <label class="dropzone" for="fileInput">
+            <label class="dropzone" id="dropzone" for="fileInput">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
               <span id="fileStatus">Click to attach Excel (.xlsx) or CSV file</span>
+              <span class="hint">or drag and drop here</span>
               <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" />
             </label>
           </div>
 
-          <button id="btnSubmit" class="btn-primary">Run Barcode Check</button>
+          <button id="btnSubmit" class="btn-primary">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>
+            Run Barcode Check
+          </button>
 
           <div id="activeControls" class="active-controls">
             <button id="btnPause" class="btn-ghost">Pause</button>
@@ -462,12 +637,15 @@
         </div>
       </aside>
 
-      <!-- Right: Audit History & Live Progress -->
+      <!-- Right: audit history -->
       <section class="panel">
         <div class="panel-head">
           <span>Audit History</span>
           <div class="toolbar">
-            <input type="text" id="searchInput" placeholder="Filter by name or ID..." />
+            <div class="search">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <input type="text" id="searchInput" placeholder="Filter by name or ID" />
+            </div>
             <select id="statusFilter">
               <option value="ALL">All Statuses</option>
               <option value="Running">Running</option>
@@ -491,7 +669,11 @@
             <tbody id="batchesBody"></tbody>
           </table>
           <div id="emptyState" class="empty-state" style="display:none;">
-            No audits yet. Paste SKUs or upload a spreadsheet on the left to start.
+            <div class="empty-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6v2M3 16v2M21 6v2M21 16v2M7 4H5a2 2 0 0 0-2 2M17 4h2a2 2 0 0 1 2 2M7 20H5a2 2 0 0 1-2-2M17 20h2a2 2 0 0 0 2-2M8 8v8M12 8v8M16 8v8"/></svg>
+            </div>
+            <div class="empty-title">No audits yet</div>
+            Paste SKUs or upload a spreadsheet on the left to start.
           </div>
         </div>
       </section>
@@ -532,33 +714,58 @@
 
   <!-- Extension Setup Guide Modal -->
   <div class="overlay" id="installModal">
-    <div class="dialog" style="max-width:540px;">
+    <div class="dialog" style="max-width:560px;">
       <div class="dialog-head">
         <strong>Install Chrome Extension Bridge</strong>
         <button class="icon-btn" id="installCloseBtn">Close</button>
       </div>
-      <div style="padding:20px; font-size:13.5px; color:#334155; line-height:1.6;">
-        <ol style="margin:0; padding-left:20px;">
-          <li style="margin-bottom:10px;">
-            Click <strong>Download Extension (.zip)</strong> in the top bar and unzip the downloaded folder on your computer.
-          </li>
-          <li style="margin-bottom:10px;">
-            Open a new tab and go to <code>chrome://extensions</code>, then toggle on <strong>Developer mode</strong> (top right).
-          </li>
-          <li style="margin-bottom:10px;">
-            Click <strong>Load unpacked</strong> and select the unzipped <code>extension</code> folder.
-          </li>
-          <li style="margin-bottom:10px;">
-            Click the <strong>Amazon Barcode Checker Bridge</strong> extension icon in Chrome's toolbar, copy the <strong>Extension ID</strong>, paste it into the top bar on this page, and click <strong>Pair</strong>.
-          </li>
-          <li>
-            Ensure you are signed into <strong>sellercentral.amazon.com</strong> in Chrome before running an audit.
-          </li>
+      <div class="guide">
+        <ol>
+          <li>Click <strong>Download Extension (.zip)</strong> in the top bar and unzip the downloaded folder on your computer.</li>
+          <li>Open a new tab and go to <code>chrome://extensions</code>, then toggle on <strong>Developer mode</strong> (top right).</li>
+          <li>Click <strong>Load unpacked</strong> and select the unzipped <code>extension</code> folder.</li>
+          <li>Click the <strong>Amazon Barcode Checker Bridge</strong> extension icon in Chrome's toolbar, copy the <strong>Extension ID</strong>, paste it into the top bar on this page, and click <strong>Pair</strong>.</li>
+          <li>Ensure you are signed into <strong>sellercentral.amazon.com</strong> in Chrome before running an audit.</li>
         </ol>
       </div>
     </div>
   </div>
 
+  <script>
+    // Drag-and-drop for the file zone: hands the dropped file to the existing #fileInput change handler.
+    (function () {
+      var zone = document.getElementById("dropzone");
+      var input = document.getElementById("fileInput");
+      ["dragenter", "dragover"].forEach(function (ev) {
+        zone.addEventListener(ev, function (e) { e.preventDefault(); zone.classList.add("dragover"); });
+      });
+      ["dragleave", "drop"].forEach(function (ev) {
+        zone.addEventListener(ev, function (e) { e.preventDefault(); zone.classList.remove("dragover"); });
+      });
+      zone.addEventListener("drop", function (e) {
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+          input.files = e.dataTransfer.files;
+          input.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+      });
+      // Close modals on backdrop click / Escape (purely additive)
+      document.querySelectorAll(".overlay").forEach(function (o) {
+        o.addEventListener("mousedown", function (e) {
+          if (e.target === o) {
+            var btn = o.id === "viewModal" ? document.getElementById("modalCloseBtn") : document.getElementById("installCloseBtn");
+            btn.click();
+          }
+        });
+      });
+      document.addEventListener("keydown", function (e) {
+        if (e.key !== "Escape") return;
+        document.querySelectorAll(".overlay.open").forEach(function (o) {
+          var btn = o.id === "viewModal" ? document.getElementById("modalCloseBtn") : document.getElementById("installCloseBtn");
+          btn.click();
+        });
+      });
+    })();
+  </script>
   <script src="app.js"></script>
 </body>
 </html>
