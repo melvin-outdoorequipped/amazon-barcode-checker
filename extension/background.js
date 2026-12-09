@@ -1,6 +1,6 @@
 const PREVIEW_URL_BASE = "https://sellercentral.amazon.com/gp/ssof/transfer-fn-confirm.html";
 const STATE_KEY = "fba_batch_state_v2";
-const CHUNK_SIZE = 5; // Checks 5 SKUs in 1 request (80% fewer requests to Amazon)
+const CHUNK_SIZE = 5;
 
 let batchState = {
   running: false,
@@ -33,7 +33,6 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
   }
 });
 
-// Build a single URL containing up to CHUNK_SIZE SKUs
 function buildChunkUrl(items) {
   const params = new URLSearchParams();
   items.forEach((item, idx) => {
@@ -53,10 +52,9 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-// Adds +/- 35% random human jitter so request intervals are never robotic
 async function jitterSleep(baseSeconds) {
   const base = Math.max(2, Number(baseSeconds) || 5);
-  const jitterFactor = 0.65 + Math.random() * 0.7; // 0.65x to 1.35x
+  const jitterFactor = 0.65 + Math.random() * 0.7;
   const deadline = Date.now() + base * jitterFactor * 1000;
   while (Date.now() < deadline) {
     if (batchState.stopped) return;
@@ -174,11 +172,16 @@ function parseChunkPayload(html, finalUrl, httpStatus, items) {
     }
 
     const options = Array.isArray(offer.comminglingOptions) ? offer.comminglingOptions : [];
+    const optionsUpper = options.map((o) => String(o).toUpperCase());
+    const hasCommingle = optionsUpper.includes("COMMINGLE");
+    const hasUncommingle = optionsUpper.includes("UNCOMMINGLE");
+
     const selected =
       offer.initiallySelectedComminglingOption ||
       offer.preselectedComminglingOption ||
       options[0] ||
       "";
+    const selLower = String(selected).toLowerCase();
 
     const unavailableBlockers = Array.isArray(outcome.sortedUnavailableComminglingOptionBlockers)
       ? outcome.sortedUnavailableComminglingOptionBlockers
@@ -187,24 +190,23 @@ function parseChunkPayload(html, finalUrl, httpStatus, items) {
       result.reason = unavailableBlockers.map((b) => b.reason).filter(Boolean).join("; ") || "N/A";
     }
 
-    const selLower = String(selected).toLowerCase();
-    if (selLower === "commingle") {
-      result.barcode_type = "Manufacturer";
-    } else if (selLower === "uncommingle") {
-      result.barcode_type = "Amazon";
-    }
-
-    if (options.length > 1) {
+    if (options.length > 1 && hasCommingle && hasUncommingle) {
       result.ui_state = "Multi Option";
+      result.barcode_type = "Manufacturer";
       result.selected_option = selLower === "commingle" ? "use manufacturer barcodes" : "use amazon barcodes";
       result.confirmed_selection = selLower === "commingle" ? "use Manufacturer barcodes" : "use Amazon barcodes";
       result.raw_value = result.confirmed_selection;
-    } else if (options.length === 1) {
+    } else if (hasCommingle) {
       result.ui_state = "Single Option";
-      result.raw_value =
-        selLower === "commingle" ? "Manufacturer Barcode Only" : "Amazon Barcode Only";
+      result.barcode_type = "Manufacturer";
+      result.raw_value = "Manufacturer Barcode Only";
+    } else if (hasUncommingle) {
+      result.ui_state = "Single Option";
+      result.barcode_type = "Amazon";
+      result.raw_value = "Amazon Barcode Only";
     } else {
       result.ui_state = "None";
+      result.barcode_type = "Unknown";
       result.raw_value = "N/A";
     }
 
@@ -241,7 +243,6 @@ async function runBatch(skus, delaySec) {
   await saveState();
   chrome.alarms.create("keepAlive", { periodInMinutes: 0.35 });
 
-  // Split SKUs into safe chunks of 5 per request
   const chunks = [];
   for (let i = 0; i < skus.length; i += CHUNK_SIZE) {
     chunks.push(skus.slice(i, i + CHUNK_SIZE));
@@ -258,7 +259,6 @@ async function runBatch(skus, delaySec) {
 
     let outcome = await checkChunk(chunks[c]);
 
-    // Auto-backoff once if rate-limited (HTTP 429/503)
     if (outcome.fatal === "RATE_LIMITED") {
       await jitterSleep(30);
       if (!batchState.stopped) {
@@ -277,7 +277,6 @@ async function runBatch(skus, delaySec) {
     }
 
     if (c < chunks.length - 1 && !batchState.stopped) {
-      // Take a 20-second human breather every 50 SKUs
       if (processedCount % 50 === 0) {
         await jitterSleep(20);
       } else {
