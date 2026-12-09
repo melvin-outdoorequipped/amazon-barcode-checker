@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Amazon Barcode Checker</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234f46e5'/%3E%3Cpath d='M7 9h2v14H7zm4 0h1v14h-1zm3 0h3v14h-3zm5 0h1v14h-1zm3 0h3v14h-3z' fill='%23ffffff'/%3E%3C/svg%3E" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="css/variables.css" />
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/utilities.css" />
+  <link rel="stylesheet" href="css/layout.css" />
+  <link rel="stylesheet" href="css/components.css" />
+  <link rel="stylesheet" href="css/dashboard.css" />
+  <link rel="stylesheet" href="css/forms.css" />
+  <link rel="stylesheet" href="css/tables.css" />
+  <link rel="stylesheet" href="css/modals.css" />
+  <link rel="stylesheet" href="css/responsive.css" />
+
+  <!-- SheetJS stays a classic script so it is available as window.XLSX before the app module runs -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="navbar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M3 5h2v14H3zm4 0h1v14H7zm3 0h3v14h-3zm5 0h1v14h-1zm3 0h3v14h-3z"/></svg>
+      </div>
+      <div>
+        <div class="brand-title">Amazon Barcode Checker</div>
+        <div class="brand-sub">Seller Central read-only eligibility audit</div>
+      </div>
+    </div>
+
+    <div class="nav-actions">
+      <a href="./amazon-barcode-checker.zip" download class="btn btn-tinted">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+        Download Extension (.zip)
+      </a>
+      <button type="button" class="btn btn-secondary" id="btnHelpInstall">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/></svg>
+        Setup Guide
+      </button>
+
+      <div class="pairing">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
+        <label class="sr-only" for="extIdInput">Chrome extension ID</label>
+        <input type="text" id="extIdInput" placeholder="Chrome Extension ID" spellcheck="false" autocomplete="off" />
+        <button type="button" class="btn btn-secondary btn-sm" id="btnConnect">
+          <span class="spinner" aria-hidden="true"></span>
+          <span id="btnConnectLabel">Pair</span>
+        </button>
+        <span id="connStatus" class="status-pill" data-state="disconnected" role="status">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="connStatusText">Disconnected</span>
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell" id="main">
+    <div class="page-head">
+      <h1>SKU barcode audit</h1>
+      <p>Check whether each SKU is using a manufacturer or Amazon barcode in Seller Central.</p>
+    </div>
+
+    <section class="kpi-grid" aria-label="Summary">
+      <div class="kpi-card">
+        <div class="kpi-top">
+          <div class="kpi-label">Total Audits</div>
+          <div class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></div>
+        </div>
+        <div class="kpi-value" id="kpiBatches">0</div>
+        <div class="kpi-hint">Batches in this browser</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-top">
+          <div class="kpi-label">SKUs Checked</div>
+          <div class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.7zM3.3 7 12 12l8.7-5M12 22V12"/></svg></div>
+        </div>
+        <div class="kpi-value" id="kpiChecked">0</div>
+        <div class="kpi-hint">Results returned</div>
+      </div>
+      <div class="kpi-card" data-accent="manufacturer">
+        <div class="kpi-top">
+          <div class="kpi-label">Manufacturer Barcode</div>
+          <div class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div>
+        </div>
+        <div class="kpi-value" id="kpiMfg">0</div>
+        <div class="kpi-hint" id="kpiMfgShare">No results yet</div>
+      </div>
+      <div class="kpi-card" data-accent="amazon">
+        <div class="kpi-top">
+          <div class="kpi-label">Amazon Barcode</div>
+          <div class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5h2v14H3zm4 0h1v14H7zm3 0h3v14h-3zm5 0h1v14h-1zm3 0h3v14h-3z"/></svg></div>
+        </div>
+        <div class="kpi-value" id="kpiAmz">0</div>
+        <div class="kpi-hint" id="kpiAmzShare">No results yet</div>
+      </div>
+    </section>
+
+    <div class="workspace">
+      <!-- New audit -->
+      <aside class="panel panel-sticky" aria-labelledby="newAuditTitle">
+        <div class="panel-head">
+          <h2 class="panel-title" id="newAuditTitle">New SKU audit</h2>
+        </div>
+        <form class="panel-body" id="auditForm" novalidate>
+          <div class="field">
+            <label class="field-label" for="importNameInput">Batch label</label>
+            <input type="text" id="importNameInput" class="control" placeholder="e.g. Q4 Restock SKUs" autocomplete="off" />
+          </div>
+
+          <div class="field field-row">
+            <div>
+              <label class="field-label" for="delaySelect">Request delay</label>
+              <select id="delaySelect" class="control">
+                <option value="2">2 sec</option>
+                <option value="5">5 sec</option>
+                <option value="8" selected>8 sec</option>
+                <option value="12">12 sec</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label" for="workersSelect">Concurrency</label>
+              <select id="workersSelect" class="control">
+                <option value="1" selected>1 Worker</option>
+                <option value="2">2 Workers</option>
+                <option value="3">3 Workers</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field-label-row">
+              <label for="skuInput">Paste merchant SKUs</label>
+              <span class="chip num" id="skuCount" data-empty="true" aria-live="polite">0 SKUs detected</span>
+            </div>
+            <textarea id="skuInput" class="control" spellcheck="false" placeholder="One SKU per line (commas, tabs and semicolons also work)&#10;510MEF 100R&#10;MTH-MT2560_9.5_D-V2"></textarea>
+            <p class="field-hint" id="skuHint" hidden></p>
+          </div>
+
+          <div class="field">
+            <label class="dropzone" id="dropzone" for="fileInput">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+              <span id="fileStatus">Click to attach Excel (.xlsx) or CSV file</span>
+              <span class="dropzone-hint" id="fileHint">or drag and drop here</span>
+              <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" />
+            </label>
+            <p class="field-error" id="fileError" role="alert" hidden></p>
+            <p class="field-hint"><button type="button" class="link-btn" id="btnClearFile" hidden>Remove attached file</button></p>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-lg btn-block" id="btnSubmit">
+            <span class="spinner" aria-hidden="true"></span>
+            <svg class="icon-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>
+            <span id="btnSubmitLabel">Run barcode check</span>
+          </button>
+
+          <div class="audit-controls" id="activeControls">
+            <button type="button" class="btn btn-secondary" id="btnPause" disabled>
+              <span id="btnPauseLabel">Pause</span>
+            </button>
+            <button type="button" class="btn btn-danger" id="btnStop" disabled>Stop</button>
+          </div>
+        </form>
+      </aside>
+
+      <div class="workspace-main">
+        <!-- Live progress -->
+        <section class="panel" id="progressPanel" aria-labelledby="progressTitle">
+          <div class="panel-head">
+            <h2 class="panel-title" id="progressTitle">Audit progress</h2>
+            <span class="tag tag-idle" id="progressStatus">Idle</span>
+          </div>
+          <div class="panel-body">
+            <div class="progress-top">
+              <div>
+                <div class="progress-name" id="progressName">No audit running</div>
+                <div class="progress-meta mono" id="progressMeta">Start an audit to see live progress here.</div>
+              </div>
+              <div class="progress-pct" id="progressPct">0%</div>
+            </div>
+            <div class="progress" id="progressBar" role="progressbar" aria-labelledby="progressTitle" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <div class="progress-fill" id="progressFill"></div>
+            </div>
+            <dl class="progress-stats">
+              <div><dt>Completed</dt><dd id="progressDone">—</dd></div>
+              <div><dt>Remaining</dt><dd id="progressRemaining">—</dd></div>
+              <div><dt>Total</dt><dd id="progressTotal">—</dd></div>
+            </dl>
+            <p class="progress-note" id="progressNote" role="status" hidden></p>
+          </div>
+        </section>
+
+        <!-- Audit history -->
+        <section class="panel" aria-labelledby="historyTitle">
+          <div class="panel-head">
+            <h2 class="panel-title" id="historyTitle">Audit history</h2>
+            <div class="toolbar">
+              <div class="search">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                <label class="sr-only" for="searchInput">Filter audits by name or ID</label>
+                <input type="search" id="searchInput" class="control" placeholder="Filter by name or ID" autocomplete="off" />
+              </div>
+              <label class="sr-only" for="statusFilter">Filter by status</label>
+              <select id="statusFilter" class="control">
+                <option value="ALL">All statuses</option>
+                <option value="Running">Running</option>
+                <option value="Completed">Completed</option>
+                <option value="Stopped">Stopped</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="table-scroll">
+            <table id="batchesTable">
+              <thead>
+                <tr>
+                  <th scope="col">Batch</th>
+                  <th scope="col">Created</th>
+                  <th scope="col">Progress</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="batchesBody"></tbody>
+            </table>
+            <div class="empty-state" id="emptyState" hidden>
+              <div class="empty-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6v2M3 16v2M21 6v2M21 16v2M7 4H5a2 2 0 0 0-2 2M17 4h2a2 2 0 0 1 2 2M7 20H5a2 2 0 0 1-2-2M17 20h2a2 2 0 0 0 2-2M8 8v8M12 8v8M16 8v8"/></svg>
+              </div>
+              <div class="empty-title" id="emptyTitle">No audits yet</div>
+              <p id="emptyText">Paste SKUs or upload a spreadsheet on the left to start.</p>
+              <button type="button" class="link-btn" id="btnClearFilters" hidden>Clear filters</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- Inspection modal -->
+  <dialog class="dialog dialog-lg" id="viewModal" aria-labelledby="modalTitle">
+    <div class="dialog-head">
+      <div class="dialog-title-row">
+        <h2 class="dialog-title" id="modalTitle">Audit results</h2>
+        <span class="dialog-sub" id="modalSubtitle"></span>
+        <span class="tag tag-idle" id="modalStatus">Idle</span>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-danger btn-sm" id="modalStopBtn" hidden>Stop run</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="modalExportBtn">Download .XLSX</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="modalCloseBtn">Close</button>
+      </div>
+    </div>
+    <div class="dialog-stats" id="modalStats"></div>
+    <div class="dialog-body">
+      <table class="results-table" id="modalTable">
+        <thead>
+          <tr>
+            <th scope="col">SKU</th>
+            <th scope="col">ASIN</th>
+            <th scope="col">Barcode type</th>
+            <th scope="col">UI state</th>
+            <th scope="col">Raw value</th>
+            <th scope="col">Reason</th>
+            <th scope="col">Status</th>
+            <th scope="col">Error</th>
+          </tr>
+        </thead>
+        <tbody id="modalTableBody"></tbody>
+      </table>
+      <div class="empty-state" id="modalEmpty" hidden>
+        <div class="empty-title">No results yet</div>
+        <p>Results appear here as each SKU is checked.</p>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Extension setup guide -->
+  <dialog class="dialog" id="installModal" aria-labelledby="installTitle">
+    <div class="dialog-head">
+      <h2 class="dialog-title" id="installTitle">Install Chrome extension bridge</h2>
+      <button type="button" class="btn btn-secondary btn-sm" id="installCloseBtn">Close</button>
+    </div>
+    <div class="dialog-body">
+      <ol class="guide">
+        <li>Click <strong>Download Extension (.zip)</strong> in the top bar and unzip the downloaded folder on your computer.</li>
+        <li>Open a new tab and go to <code>chrome://extensions</code>, then toggle on <strong>Developer mode</strong> (top right).</li>
+        <li>Click <strong>Load unpacked</strong> and select the unzipped <code>extension</code> folder.</li>
+        <li>Click the <strong>Amazon Barcode Checker Bridge</strong> extension icon in Chrome's toolbar, copy the <strong>Extension ID</strong>, paste it into the top bar on this page, and click <strong>Pair</strong>.</li>
+        <li>Ensure you are signed into <strong>sellercentral.amazon.com</strong> in Chrome before running an audit.</li>
+      </ol>
+    </div>
+  </dialog>
+
+  <!-- Confirmation dialog (used for stop and delete) -->
+  <dialog class="dialog dialog-sm" id="confirmDialog" aria-labelledby="confirmTitle" aria-describedby="confirmMessage">
+    <form method="dialog" class="dialog-form">
+      <div class="dialog-content">
+        <h2 class="dialog-title" id="confirmTitle">Are you sure?</h2>
+        <p class="dialog-message" id="confirmMessage"></p>
+      </div>
+      <div class="dialog-footer">
+        <button type="submit" value="cancel" class="btn btn-secondary" id="confirmCancel" autofocus>Cancel</button>
+        <button type="submit" value="confirm" class="btn btn-primary" id="confirmAccept">Confirm</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast-region" id="toastRegion" popover="manual" aria-live="polite" aria-atomic="false"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

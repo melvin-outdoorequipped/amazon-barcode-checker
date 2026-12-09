@@ -1,0 +1,203 @@
+/* Audit history table, inspection results table and the table toolbar */
+.toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.search {
+  position: relative;
+}
+
+.search svg {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  transform: translateY(-50%);
+  color: var(--color-faint);
+  pointer-events: none;
+}
+
+.toolbar .control {
+  width: auto;
+  padding: 6px 11px;
+  font-size: var(--text-sm);
+}
+
+.toolbar .search .control {
+  width: 220px;
+  padding-left: 30px;
+}
+
+.toolbar select.control {
+  padding-right: 28px;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-base);
+}
+
+/* Keep columns readable on narrow screens; .table-scroll provides horizontal scrolling */
+#batchesTable {
+  min-width: 720px;
+}
+
+#batchesTable td:first-child {
+  min-width: 200px;
+}
+
+th {
+  padding: 10px var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-alt);
+  text-align: left;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--color-muted);
+}
+
+td {
+  padding: 14px var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: middle;
+}
+
+tbody tr {
+  transition: background var(--transition-fast);
+}
+
+tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+tbody tr:hover {
+  background: #fafafa;
+}
+
+/* ---- History rows ---------------------------------------------------- */
+.batch-name {
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.005em;
+  overflow-wrap: anywhere;
+}
+
+.batch-sub {
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.cell-date {
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.mini-progress {
+  min-width: 150px;
+  max-width: 190px;
+}
+
+.mini-progress .progress {
+  height: 6px;
+}
+
+.mini-progress-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: 5px;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.mini-progress-meta .pct {
+  font-weight: var(--weight-semibold);
+  color: var(--color-text-secondary);
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.row-btn {
+  padding: 5px 9px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--color-muted);
+  transition: background var(--transition-fast), color var(--transition-fast),
+    border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.row-btn:hover:not(:disabled) {
+  border-color: var(--color-border);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-xs);
+  color: var(--color-text);
+}
+
+.row-btn:focus-visible {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: var(--focus-ring);
+}
+
+.row-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.row-btn-danger {
+  color: #9f1239;
+}
+
+.row-btn-danger:hover:not(:disabled) {
+  border-color: var(--color-danger-border);
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+/* ---- Inspection results table ---------------------------------------- */
+.results-table td {
+  padding: 11px var(--space-4);
+  font-size: var(--text-sm);
+}
+
+.results-table td.mono {
+  font-size: var(--text-sm);
+}
+
+.result-status-ok {
+  font-weight: var(--weight-semibold);
+  color: var(--color-success);
+}
+
+.result-status-bad {
+  font-weight: var(--weight-semibold);
+  color: var(--color-danger);
+}
+
+.result-error {
+  color: var(--color-danger);
+}
