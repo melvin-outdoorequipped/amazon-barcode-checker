@@ -1,6 +1,6 @@
 const PREVIEW_URL_BASE = "https://sellercentral.amazon.com/gp/ssof/transfer-fn-confirm.html";
 const STATE_KEY = "fba_batch_state_v2";
-const CHUNK_SIZE = 5;
+const CHUNK_SIZE = 10; // Checks up to 10 SKUs per request (mSku.0 ... mSku.9)
 
 let batchState = {
   running: false,
@@ -231,7 +231,7 @@ async function checkChunk(items) {
   }
 }
 
-async function runBatch(skus, delaySec) {
+async function runBatch(skus, delaySec, workersCount) {
   activeLoopRunning = true;
   batchState = {
     running: true,
@@ -243,47 +243,69 @@ async function runBatch(skus, delaySec) {
   await saveState();
   chrome.alarms.create("keepAlive", { periodInMinutes: 0.35 });
 
+  // Split SKUs into chunks of 10 per request
   const chunks = [];
   for (let i = 0; i < skus.length; i += CHUNK_SIZE) {
     chunks.push(skus.slice(i, i + CHUNK_SIZE));
   }
 
+  let cursor = 0;
   let processedCount = 0;
+  let lastBreatherMilestone = 0;
+  const n = Math.max(1, Math.min(3, Number(workersCount) || 1));
 
-  for (let c = 0; c < chunks.length; c++) {
-    if (batchState.stopped) break;
-    while (batchState.paused && !batchState.stopped) {
-      await sleep(300);
+  async function workerLoop(workerIndex) {
+    // Stagger worker startup by 1.2s each so they don't fire simultaneously
+    if (workerIndex > 0) {
+      await sleep(workerIndex * 1200);
     }
-    if (batchState.stopped) break;
 
-    let outcome = await checkChunk(chunks[c]);
-
-    if (outcome.fatal === "RATE_LIMITED") {
-      await jitterSleep(30);
-      if (!batchState.stopped) {
-        outcome = await checkChunk(chunks[c]);
+    while (!batchState.stopped) {
+      while (batchState.paused && !batchState.stopped) {
+        await sleep(300);
       }
-    }
+      if (batchState.stopped) break;
 
-    batchState.results.push(...outcome.rows);
-    processedCount += chunks[c].length;
-    await saveState();
+      const idx = cursor++;
+      if (idx >= chunks.length) break;
 
-    if (outcome.fatal === "LOGIN_REQUIRED" || outcome.fatal === "CAPTCHA_DETECTED" || outcome.fatal === "RATE_LIMITED") {
-      batchState.stopped = true;
+      let outcome = await checkChunk(chunks[idx]);
+
+      if (outcome.fatal === "RATE_LIMITED") {
+        await jitterSleep(30);
+        if (!batchState.stopped) {
+          outcome = await checkChunk(chunks[idx]);
+        }
+      }
+
+      batchState.results.push(...outcome.rows);
+      processedCount += chunks[idx].length;
       await saveState();
-      break;
-    }
 
-    if (c < chunks.length - 1 && !batchState.stopped) {
-      if (processedCount % 50 === 0) {
-        await jitterSleep(20);
-      } else {
-        await jitterSleep(delaySec);
+      if (outcome.fatal === "LOGIN_REQUIRED" || outcome.fatal === "CAPTCHA_DETECTED" || outcome.fatal === "RATE_LIMITED") {
+        batchState.stopped = true;
+        await saveState();
+        break;
+      }
+
+      if (cursor < chunks.length && !batchState.stopped) {
+        // Take a 20-second breather every 100 SKUs processed
+        const milestone = Math.floor(processedCount / 100);
+        if (milestone > lastBreatherMilestone) {
+          lastBreatherMilestone = milestone;
+          await jitterSleep(20);
+        } else {
+          await jitterSleep(delaySec);
+        }
       }
     }
   }
+
+  const workers = [];
+  for (let i = 0; i < n; i++) {
+    workers.push(workerLoop(i));
+  }
+  await Promise.all(workers);
 
   batchState.running = false;
   activeLoopRunning = false;
@@ -298,7 +320,7 @@ chrome.runtime.onMessageExternal.addListener((msg, sender, sendResponse) => {
     await loadState();
 
     if (msg.action === "PING") {
-      sendResponse({ ok: true, version: "1.1.0" });
+      sendResponse({ ok: true, version: "1.2.0" });
       return;
     }
 
@@ -307,7 +329,7 @@ chrome.runtime.onMessageExternal.addListener((msg, sender, sendResponse) => {
         sendResponse({ ok: false, error: "Batch already running." });
         return;
       }
-      runBatch(msg.skus || [], msg.delaySec ?? 5);
+      runBatch(msg.skus || [], msg.delaySec ?? 5, msg.workers ?? 1);
       sendResponse({ ok: true });
       return;
     }
