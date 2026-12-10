@@ -15,6 +15,17 @@ export function formatTimestamp(date = new Date()) {
   });
 }
 
+export function formatDuration(ms) {
+  const totalSec = Math.max(0, Math.round((Number(ms) || 0) / 1000));
+  if (totalSec < 60) return `${totalSec}s`;
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  if (mins < 60) return `${mins}m ${secs}s`;
+  const hrs = Math.floor(mins / 60);
+  const remMins = mins % 60;
+  return `${hrs}h ${remMins}m ${secs}s`;
+}
+
 export const generateBatchId = () => `AUD-${Math.floor(10000 + Math.random() * 90000)}`;
 
 /** Remove characters that are invalid in file names on common operating systems. */
