@@ -5,18 +5,19 @@ import { byId, el } from "../utils/helpers.js";
 import { BATCH_STATUS } from "../config/constants.js";
 import { getBatches, subscribeHistory } from "../modules/auditHistory.js";
 import { getProgress } from "../modules/statistics.js";
-import { formatNumber, statusTagClass } from "../utils/formatters.js";
+import { formatDuration, formatNumber, statusTagClass } from "../utils/formatters.js";
 
 const dom = {};
 const rowCache = new Map(); // batchId -> { tr, refs, status }
+let liveTimer = null;
 
 /**
- * @param {object} handlers each receives a batchId
- * @param {(id: string) => void} handlers.onInspect
- * @param {(id: string) => void} handlers.onExport
- * @param {(id: string) => void} handlers.onRerun
- * @param {(id: string) => void} handlers.onDelete
- * @param {() => void} handlers.onStop
+- @param {object} handlers each receives a batchId
+- @param {(id: string) => void} handlers.onInspect
+- @param {(id: string) => void} handlers.onExport
+- @param {(id: string) => void} handlers.onRerun
+- @param {(id: string) => void} handlers.onDelete
+- @param {() => void} handlers.onStop
  */
 export function initAuditTable(handlers) {
   Object.assign(dom, {
@@ -64,8 +65,20 @@ function matchesFilters(batch, query, status) {
   return batch.importName.toLowerCase().includes(query) || batch.batchId.toLowerCase().includes(query);
 }
 
+function updateLiveTimer(all) {
+  const hasRunning = all.some((b) => b.status === BATCH_STATUS.running && b.startedAt);
+  if (hasRunning && !liveTimer) {
+    liveTimer = setInterval(renderTable, 1000);
+  } else if (!hasRunning && liveTimer) {
+    clearInterval(liveTimer);
+    liveTimer = null;
+  }
+}
+
 function renderTable() {
   const all = getBatches();
+  updateLiveTimer(all);
+
   const query = dom.search.value.toLowerCase().trim();
   const status = dom.filter.value;
   const visible = all.filter((batch) => matchesFilters(batch, query, status));
@@ -158,12 +171,21 @@ function buildRow(batch) {
   return { tr, refs, status: null };
 }
 
+function elapsedText(batch) {
+  if (!batch.startedAt) return "";
+  const end = batch.status === BATCH_STATUS.running ? Date.now() : (batch.finishedAt ?? Date.now());
+  return formatDuration(end - batch.startedAt);
+}
+
 function patchRow(entry, batch) {
   const { refs } = entry;
   const { done, total, percent } = getProgress(batch);
+  const elapsed = elapsedText(batch);
 
   refs.name.textContent = batch.importName;
-  refs.sub.textContent = `${batch.batchId} · ${formatNumber(batch.totalItems)} SKUs`;
+  refs.sub.textContent = elapsed
+    ? `${batch.batchId} · ${formatNumber(batch.totalItems)} SKUs · ${elapsed}`
+    : `${batch.batchId} · ${formatNumber(batch.totalItems)} SKUs`;
   refs.date.textContent = batch.dateImported;
   refs.fill.style.width = `${percent}%`;
   refs.fill.classList.toggle("is-complete", batch.status === BATCH_STATUS.completed);
