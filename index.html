@@ -117,24 +117,15 @@
             <input type="text" id="importNameInput" class="control" placeholder="e.g. Q4 Restock SKUs" autocomplete="off" />
           </div>
 
-          <div class="field field-row">
-            <div>
-              <label class="field-label" for="delaySelect">Request delay</label>
-              <select id="delaySelect" class="control">
-                <option value="2">2 sec</option>
-                <option value="5">5 sec</option>
-                <option value="8" selected>8 sec</option>
-                <option value="12">12 sec</option>
-              </select>
-            </div>
-            <div>
-              <label class="field-label" for="workersSelect">Concurrency</label>
-              <select id="workersSelect" class="control">
-                <option value="1" selected>1 Worker</option>
-                <option value="2">2 Workers</option>
-                <option value="3">3 Workers</option>
-              </select>
-            </div>
+          <div class="field">
+            <label class="field-label" for="delaySelect">Request delay</label>
+            <select id="delaySelect" class="control">
+              <option value="2">2 sec</option>
+              <option value="5">5 sec</option>
+              <option value="8" selected>8 sec</option>
+              <option value="12">12 sec</option>
+            </select>
+            <p class="field-hint">Checks up to 100 SKUs per request sequentially for account safety.</p>
           </div>
 
           <div class="field">
