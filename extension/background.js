@@ -1,6 +1,6 @@
 const PREVIEW_URL_BASE = "https://sellercentral.amazon.com/gp/ssof/transfer-fn-confirm.html";
 const STATE_KEY = "fba_batch_state_v2";
-const CHUNK_SIZE = 10; // Checks up to 10 SKUs per request (mSku.0 ... mSku.9)
+const CHUNK_SIZE = 100; // Matches Seller Central's max 100-SKU Manage Inventory page size
 
 let batchState = {
   running: false,
@@ -81,6 +81,10 @@ function makeErrorRow(item, status, errorMsg) {
 function parseChunkPayload(html, finalUrl, httpStatus, items) {
   const urlLower = (finalUrl || "").toLowerCase();
   const htmlLower = (html || "").toLowerCase();
+
+  if (httpStatus === 414) {
+    return { fatal: "URI_TOO_LONG", rows: [] };
+  }
 
   if (httpStatus === 429 || httpStatus === 503) {
     return {
@@ -222,7 +226,20 @@ async function checkChunk(items) {
   try {
     const resp = await fetch(url, { credentials: "include" });
     const html = await resp.text();
-    return parseChunkPayload(html, resp.url, resp.status, items);
+    const parsed = parseChunkPayload(html, resp.url, resp.status, items);
+
+    // Fallback: if 100-SKU URL ever exceeds URI length, automatically split into 25-SKU sub-chunks
+    if (parsed.fatal === "URI_TOO_LONG" && items.length > 25) {
+      const combinedRows = [];
+      for (let i = 0; i < items.length; i += 25) {
+        const subOutcome = await checkChunk(items.slice(i, i + 25));
+        if (subOutcome.fatal) return subOutcome;
+        combinedRows.push(...subOutcome.rows);
+      }
+      return { fatal: null, rows: combinedRows };
+    }
+
+    return parsed;
   } catch (err) {
     return {
       fatal: null,
@@ -231,7 +248,7 @@ async function checkChunk(items) {
   }
 }
 
-async function runBatch(skus, delaySec, workersCount) {
+async function runBatch(skus, delaySec) {
   activeLoopRunning = true;
   batchState = {
     running: true,
@@ -241,71 +258,53 @@ async function runBatch(skus, delaySec, workersCount) {
     results: [],
   };
   await saveState();
-  chrome.alarms.create("keepAlive", { periodInMinutes: 0.35 });
+  chrome.alarms.create("keepAlive", { periodInMinutes: 0.5 });
 
-  // Split SKUs into chunks of 10 per request
+  // Split SKUs into chunks of 100 per request
   const chunks = [];
   for (let i = 0; i < skus.length; i += CHUNK_SIZE) {
     chunks.push(skus.slice(i, i + CHUNK_SIZE));
   }
 
-  let cursor = 0;
   let processedCount = 0;
   let lastBreatherMilestone = 0;
-  const n = Math.max(1, Math.min(3, Number(workersCount) || 1));
 
-  async function workerLoop(workerIndex) {
-    // Stagger worker startup by 1.2s each so they don't fire simultaneously
-    if (workerIndex > 0) {
-      await sleep(workerIndex * 1200);
+  for (let idx = 0; idx < chunks.length; idx++) {
+    while (batchState.paused && !batchState.stopped) {
+      await sleep(300);
+    }
+    if (batchState.stopped) break;
+
+    let outcome = await checkChunk(chunks[idx]);
+
+    if (outcome.fatal === "RATE_LIMITED") {
+      await jitterSleep(30);
+      if (!batchState.stopped) {
+        outcome = await checkChunk(chunks[idx]);
+      }
     }
 
-    while (!batchState.stopped) {
-      while (batchState.paused && !batchState.stopped) {
-        await sleep(300);
-      }
-      if (batchState.stopped) break;
+    batchState.results.push(...outcome.rows);
+    processedCount += chunks[idx].length;
+    await saveState();
 
-      const idx = cursor++;
-      if (idx >= chunks.length) break;
-
-      let outcome = await checkChunk(chunks[idx]);
-
-      if (outcome.fatal === "RATE_LIMITED") {
-        await jitterSleep(30);
-        if (!batchState.stopped) {
-          outcome = await checkChunk(chunks[idx]);
-        }
-      }
-
-      batchState.results.push(...outcome.rows);
-      processedCount += chunks[idx].length;
+    if (outcome.fatal === "LOGIN_REQUIRED" || outcome.fatal === "CAPTCHA_DETECTED" || outcome.fatal === "RATE_LIMITED") {
+      batchState.stopped = true;
       await saveState();
+      break;
+    }
 
-      if (outcome.fatal === "LOGIN_REQUIRED" || outcome.fatal === "CAPTCHA_DETECTED" || outcome.fatal === "RATE_LIMITED") {
-        batchState.stopped = true;
-        await saveState();
-        break;
-      }
-
-      if (cursor < chunks.length && !batchState.stopped) {
-        // Take a 20-second breather every 100 SKUs processed
-        const milestone = Math.floor(processedCount / 100);
-        if (milestone > lastBreatherMilestone) {
-          lastBreatherMilestone = milestone;
-          await jitterSleep(20);
-        } else {
-          await jitterSleep(delaySec);
-        }
+    if (idx + 1 < chunks.length && !batchState.stopped) {
+      // Take a 20-second human breather every 500 SKUs processed
+      const milestone = Math.floor(processedCount / 500);
+      if (milestone > lastBreatherMilestone) {
+        lastBreatherMilestone = milestone;
+        await jitterSleep(20);
+      } else {
+        await jitterSleep(delaySec);
       }
     }
   }
-
-  const workers = [];
-  for (let i = 0; i < n; i++) {
-    workers.push(workerLoop(i));
-  }
-  await Promise.all(workers);
 
   batchState.running = false;
   activeLoopRunning = false;
@@ -320,7 +319,7 @@ chrome.runtime.onMessageExternal.addListener((msg, sender, sendResponse) => {
     await loadState();
 
     if (msg.action === "PING") {
-      sendResponse({ ok: true, version: "1.2.0" });
+      sendResponse({ ok: true, version: "1.4.0" });
       return;
     }
 
@@ -329,7 +328,7 @@ chrome.runtime.onMessageExternal.addListener((msg, sender, sendResponse) => {
         sendResponse({ ok: false, error: "Batch already running." });
         return;
       }
-      runBatch(msg.skus || [], msg.delaySec ?? 5, msg.workers ?? 1);
+      runBatch(msg.skus || [], msg.delaySec ?? 5);
       sendResponse({ ok: true });
       return;
     }
