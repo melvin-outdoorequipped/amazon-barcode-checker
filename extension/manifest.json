@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Amazon Barcode Checker Bridge",
-  "version": "1.0.1",
+  "version": "1.4.0",
   "description": "100% invisible zero-tab Seller Central FBA barcode detector bridge.",
   "permissions": ["storage", "alarms"],
   "host_permissions": [
