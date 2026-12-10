@@ -59,6 +59,7 @@ function handleProgress(progress) {
   if (!progress.running) {
     const resultCount = (patch.results || batch.results).length;
     patch.status = resultCount < batch.totalItems ? BATCH_STATUS.stopped : BATCH_STATUS.completed;
+    patch.finishedAt = Date.now();
   }
   if (Object.keys(patch).length) {
     updateBatch(batch.batchId, { ...patch, dateUpdated: formatTimestamp() });
@@ -74,8 +75,8 @@ function handleProgress(progress) {
 }
 
 /**
- * Starts an audit. The batch is only recorded once the extension accepts it.
- * @returns {Promise<object>} the created batch
+- Starts an audit. The batch is only recorded once the extension accepts it.
+- @returns {Promise<object>} the created batch
  */
 export async function startAudit({ importName, skus, delaySec, workers }) {
   if (state.activeBatchId || state.starting) {
@@ -124,16 +125,21 @@ export async function stopAudit() {
 }
 
 /**
- * After a page reload a batch can still be marked "Running" in storage while
- * the extension keeps working. Re-attach to it so progress and status stay accurate.
- * @returns {boolean} whether tracking was resumed
+- After a page reload a batch can still be marked "Running" in storage while
+- the extension keeps working. Re-attach to it so progress and status stay accurate.
+- @returns {boolean} whether tracking was resumed
  */
 export function resumeInterruptedAudit() {
   if (state.activeBatchId) return false;
   const [newest, ...older] = getBatches().filter((batch) => batch.status === BATCH_STATUS.running);
   if (!newest) return false;
   // Only one audit can run at a time, so any older "Running" batch is a leftover
-  for (const leftover of older) updateBatch(leftover.batchId, { status: BATCH_STATUS.stopped });
+  for (const leftover of older) {
+    updateBatch(leftover.batchId, {
+      status: BATCH_STATUS.stopped,
+      finishedAt: leftover.finishedAt ?? Date.now(),
+    });
+  }
   beginTracking(newest.batchId);
   return true;
 }
