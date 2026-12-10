@@ -14,6 +14,8 @@ function normalizeBatch(batch) {
     skus,
     results: Array.isArray(batch.results) ? batch.results : [],
     totalItems: batch.totalItems || skus.length,
+    startedAt: batch.startedAt ?? null,
+    finishedAt: batch.finishedAt ?? null,
   };
 }
 
@@ -34,6 +36,8 @@ export function createBatchRecord({ batchId, importName, skus, delaySec, workers
     importName,
     dateImported: now,
     dateUpdated: now,
+    startedAt: Date.now(),
+    finishedAt: null,
     skus,
     results: [],
     totalItems: skus.length,
