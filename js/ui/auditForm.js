@@ -1,6 +1,6 @@
 // The "New SKU audit" form: SKU entry, file import and audit controls.
 import { byId, toggleLoading } from "../utils/helpers.js";
-import { DEFAULT_DELAY_SEC, DEFAULT_WORKERS, FILE_HINT, FILE_PROMPT } from "../config/constants.js";
+import { DEFAULT_DELAY_SEC, FILE_HINT, FILE_PROMPT } from "../config/constants.js";
 import { parseSkuText, resolveSkus } from "../modules/skuParser.js";
 import { parseSkuFile } from "../modules/fileProcessor.js";
 import { getBatchState, startAudit, subscribeBatchState, togglePause } from "../modules/batchManager.js";
@@ -13,15 +13,14 @@ let detectedCount = 0;
 let pauseRequestPending = false;
 
 /**
- * @param {object} handlers
- * @param {() => void} handlers.onStopRequested invoked when the user clicks Stop
+- @param {object} handlers
+- @param {() => void} handlers.onStopRequested invoked when the user clicks Stop
  */
 export function initAuditForm({ onStopRequested }) {
   Object.assign(dom, {
     form: byId("auditForm"),
     name: byId("importNameInput"),
     delay: byId("delaySelect"),
-    workers: byId("workersSelect"),
     skuInput: byId("skuInput"),
     count: byId("skuCount"),
     hint: byId("skuHint"),
@@ -186,7 +185,7 @@ async function onSubmit(event) {
       importName: dom.name.value.trim(),
       skus,
       delaySec: parseFloat(dom.delay.value) || DEFAULT_DELAY_SEC,
-      workers: parseInt(dom.workers.value, 10) || DEFAULT_WORKERS,
+      workers: 1,
     });
     dom.skuInput.value = "";
     clearAttachment();
