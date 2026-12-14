@@ -149,7 +149,7 @@ function buildActions(status) {
   return [
     running && actionButton("Stop", "stop", { danger: true }),
     actionButton("Inspect", "inspect"),
-    actionButton("Export .XLSX", "export"),
+    actionButton("Download", "export"),
     actionButton("Re-run", "rerun"),
     actionButton("Delete", "delete", {
       danger: true,
