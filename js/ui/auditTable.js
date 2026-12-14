@@ -11,6 +11,14 @@ const dom = {};
 const rowCache = new Map(); // batchId -> { tr, refs, status }
 let liveTimer = null;
 
+const ACTION_ICONS = {
+  stop: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>`,
+  inspect: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>`,
+  export: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>`,
+  rerun: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>`,
+  delete: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6h14Z"/><path d="M10 11v6M14 11v6"/></svg>`,
+};
+
 /**
 - @param {object} handlers each receives a batchId
 - @param {(id: string) => void} handlers.onInspect
@@ -122,12 +130,18 @@ function syncRow(batch) {
 }
 
 function actionButton(label, action, { danger = false, disabled = false, title } = {}) {
-  return el("button", {
-    className: `row-btn${danger ? " row-btn-danger" : ""}`,
-    text: label,
-    attrs: { type: "button", disabled, title },
+  const button = el("button", {
+    className: `row-btn row-btn-icon${danger ? " row-btn-danger" : ""}`,
+    attrs: {
+      type: "button",
+      disabled,
+      title: title || label,
+      "aria-label": label,
+    },
     dataset: { action },
   });
+  button.innerHTML = ACTION_ICONS[action] || "";
+  return button;
 }
 
 function buildActions(status) {
@@ -135,12 +149,12 @@ function buildActions(status) {
   return [
     running && actionButton("Stop", "stop", { danger: true }),
     actionButton("Inspect", "inspect"),
-    actionButton("Export", "export"),
+    actionButton("Export .XLSX", "export"),
     actionButton("Re-run", "rerun"),
     actionButton("Delete", "delete", {
       danger: true,
       disabled: running,
-      title: running ? "Stop the audit before deleting it" : undefined,
+      title: running ? "Stop the audit before deleting it" : "Delete",
     }),
   ].filter(Boolean);
 }
