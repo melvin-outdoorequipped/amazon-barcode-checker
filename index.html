@@ -195,6 +195,9 @@
           <div class="panel-head">
             <h2 class="panel-title" id="historyTitle">Audit history</h2>
             <div class="toolbar">
+              <button type="button" class="btn btn-danger btn-sm" id="btnBulkDelete" hidden>
+                Delete selected (<span id="bulkDeleteCount">0</span>)
+              </button>
               <div class="search">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
                 <label class="sr-only" for="searchInput">Filter audits by name or ID</label>
@@ -214,6 +217,9 @@
             <table id="batchesTable">
               <thead>
                 <tr>
+                  <th scope="col" class="col-check">
+                    <input type="checkbox" id="selectAllBatches" aria-label="Select all completed or stopped audits" />
+                  </th>
                   <th scope="col">Batch</th>
                   <th scope="col">Created</th>
                   <th scope="col">Progress</th>
