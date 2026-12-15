@@ -1,6 +1,6 @@
 // Application entry point: wires modules together. Business logic lives in js/modules,
 // rendering in js/ui, and extension messaging in js/services.
-import { getBatch, getBatches, removeBatch, subscribeHistory } from "./modules/auditHistory.js";
+import { getBatch, getBatches, removeBatch, removeBatches, subscribeHistory } from "./modules/auditHistory.js";
 import { getBatchState, resumeInterruptedAudit, stopAudit, subscribeBatchState } from "./modules/batchManager.js";
 import { exportBatchToXlsx } from "./modules/exportService.js";
 import { computeDashboardStats } from "./modules/statistics.js";
@@ -60,6 +60,25 @@ async function deleteBatch(batchId) {
   notifySuccess("Audit removed from history.");
 }
 
+async function bulkDeleteBatches(batchIds) {
+  const deletable = batchIds
+    .map((id) => getBatch(id))
+    .filter((batch) => batch && batch.status !== "Running");
+  if (!deletable.length) return;
+
+  const totalResults = deletable.reduce((sum, b) => sum + b.results.length, 0);
+  const confirmed = await confirmDialog({
+    title: `Delete ${formatNumber(deletable.length)} ${pluralize(deletable.length, "audit")}?`,
+    message: `${formatNumber(deletable.length)} ${pluralize(deletable.length, "audit")} and ${formatNumber(totalResults)} ${pluralize(totalResults, "result")} will be removed from this browser's history.`,
+    confirmLabel: `Delete ${formatNumber(deletable.length)}`,
+    tone: "danger",
+  });
+  if (!confirmed) return;
+
+  removeBatches(deletable.map((b) => b.batchId));
+  notifySuccess(`${formatNumber(deletable.length)} ${pluralize(deletable.length, "audit")} removed from history.`);
+}
+
 function rerunBatch(batchId) {
   const batch = getBatch(batchId);
   if (batch) fillFromBatch(batch);
@@ -72,6 +91,7 @@ function init() {
     onExport: exportBatch,
     onRerun: rerunBatch,
     onDelete: deleteBatch,
+    onBulkDelete: bulkDeleteBatches,
     onStop: requestStop,
   });
   initInspectionModal({ onExport: exportBatch, onStop: requestStop });
