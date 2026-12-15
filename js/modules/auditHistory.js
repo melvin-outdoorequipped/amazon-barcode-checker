@@ -57,6 +57,12 @@ export function removeBatch(batchId) {
   commit();
 }
 
+export function removeBatches(batchIds) {
+  const toRemove = new Set(batchIds);
+  batches = batches.filter((batch) => !toRemove.has(batch.batchId));
+  commit();
+}
+
 /** @returns {boolean} false when the batch no longer exists */
 export function updateBatch(batchId, patch) {
   const batch = getBatch(batchId);
