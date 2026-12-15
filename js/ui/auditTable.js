@@ -1,4 +1,4 @@
-// Audit history table: search, status filter and row actions.
+// Audit history table: search, status filter, bulk selection and row actions.
 // Rows are cached and patched in place so a progress update never rebuilds the whole table
 // (which would drop keyboard focus from buttons in the running row).
 import { byId, el } from "../utils/helpers.js";
@@ -9,6 +9,7 @@ import { formatDuration, formatNumber, statusTagClass } from "../utils/formatter
 
 const dom = {};
 const rowCache = new Map(); // batchId -> { tr, refs, status }
+const selectedIds = new Set();
 let liveTimer = null;
 
 const ACTION_ICONS = {
@@ -20,12 +21,13 @@ const ACTION_ICONS = {
 };
 
 /**
-- @param {object} handlers each receives a batchId
-- @param {(id: string) => void} handlers.onInspect
-- @param {(id: string) => void} handlers.onExport
-- @param {(id: string) => void} handlers.onRerun
-- @param {(id: string) => void} handlers.onDelete
-- @param {() => void} handlers.onStop
+ * @param {object} handlers
+ * @param {(id: string) => void} handlers.onInspect
+ * @param {(id: string) => void} handlers.onExport
+ * @param {(id: string) => void} handlers.onRerun
+ * @param {(id: string) => void} handlers.onDelete
+ * @param {(ids: string[]) => void} handlers.onBulkDelete
+ * @param {() => void} handlers.onStop
  */
 export function initAuditTable(handlers) {
   Object.assign(dom, {
@@ -37,6 +39,9 @@ export function initAuditTable(handlers) {
     emptyTitle: byId("emptyTitle"),
     emptyText: byId("emptyText"),
     clearFilters: byId("btnClearFilters"),
+    selectAll: byId("selectAllBatches"),
+    bulkDeleteBtn: byId("btnBulkDelete"),
+    bulkDeleteCount: byId("bulkDeleteCount"),
   });
 
   const actionHandlers = {
@@ -53,6 +58,31 @@ export function initAuditTable(handlers) {
     if (!button) return;
     const batchId = button.closest("tr")?.dataset.batchId;
     actionHandlers[button.dataset.action]?.(batchId);
+  });
+
+  dom.body.addEventListener("change", (event) => {
+    const checkbox = event.target.closest("input[data-select-row]");
+    if (!checkbox) return;
+    const batchId = checkbox.closest("tr")?.dataset.batchId;
+    if (!batchId) return;
+    if (checkbox.checked) selectedIds.add(batchId);
+    else selectedIds.delete(batchId);
+    renderTable();
+  });
+
+  dom.selectAll.addEventListener("change", () => {
+    const visibleDeletable = getVisibleBatches().filter((b) => b.status !== BATCH_STATUS.running);
+    if (dom.selectAll.checked) {
+      for (const batch of visibleDeletable) selectedIds.add(batch.batchId);
+    } else {
+      for (const batch of visibleDeletable) selectedIds.delete(batch.batchId);
+    }
+    renderTable();
+  });
+
+  dom.bulkDeleteBtn.addEventListener("click", () => {
+    if (selectedIds.size === 0) return;
+    handlers.onBulkDelete?.([...selectedIds]);
   });
 
   dom.search.addEventListener("input", renderTable);
@@ -73,6 +103,13 @@ function matchesFilters(batch, query, status) {
   return batch.importName.toLowerCase().includes(query) || batch.batchId.toLowerCase().includes(query);
 }
 
+function getVisibleBatches() {
+  const all = getBatches();
+  const query = dom.search.value.toLowerCase().trim();
+  const status = dom.filter.value;
+  return all.filter((batch) => matchesFilters(batch, query, status));
+}
+
 function updateLiveTimer(all) {
   const hasRunning = all.some((b) => b.status === BATCH_STATUS.running && b.startedAt);
   if (hasRunning && !liveTimer) {
@@ -83,14 +120,33 @@ function updateLiveTimer(all) {
   }
 }
 
+function syncSelectionState(all, visible) {
+  const deletableIds = new Set(
+    all.filter((b) => b.status !== BATCH_STATUS.running).map((b) => b.batchId),
+  );
+  for (const id of [...selectedIds]) {
+    if (!deletableIds.has(id)) selectedIds.delete(id);
+  }
+
+  const visibleDeletable = visible.filter((b) => b.status !== BATCH_STATUS.running);
+  const selectedVisibleCount = visibleDeletable.filter((b) => selectedIds.has(b.batchId)).length;
+
+  dom.selectAll.disabled = visibleDeletable.length === 0;
+  dom.selectAll.checked =
+    visibleDeletable.length > 0 && selectedVisibleCount === visibleDeletable.length;
+  dom.selectAll.indeterminate =
+    selectedVisibleCount > 0 && selectedVisibleCount < visibleDeletable.length;
+
+  dom.bulkDeleteBtn.hidden = selectedIds.size === 0;
+  dom.bulkDeleteCount.textContent = formatNumber(selectedIds.size);
+}
+
 function renderTable() {
   const all = getBatches();
   updateLiveTimer(all);
 
-  const query = dom.search.value.toLowerCase().trim();
-  const status = dom.filter.value;
-  const visible = all.filter((batch) => matchesFilters(batch, query, status));
-
+  const visible = getVisibleBatches();
+  syncSelectionState(all, visible);
   updateEmptyState(all.length, visible.length);
 
   const rows = visible.map(syncRow);
@@ -161,6 +217,10 @@ function buildActions(status) {
 
 function buildRow(batch) {
   const refs = {
+    checkbox: el("input", {
+      attrs: { type: "checkbox" },
+      dataset: { selectRow: "true" },
+    }),
     name: el("div", { className: "batch-name" }),
     sub: el("div", { className: "batch-sub" }),
     date: el("td", { className: "cell-date" }),
@@ -173,6 +233,7 @@ function buildRow(batch) {
   refs.bar = el("div", { className: "progress", attrs: { role: "progressbar", "aria-valuemin": "0", "aria-valuemax": "100" } }, refs.fill);
 
   const tr = el("tr", { dataset: { batchId: batch.batchId } }, [
+    el("td", { className: "col-check" }, refs.checkbox),
     el("td", {}, [refs.name, refs.sub]),
     refs.date,
     el("td", {}, el("div", { className: "mini-progress" }, [
@@ -195,6 +256,12 @@ function patchRow(entry, batch) {
   const { refs } = entry;
   const { done, total, percent } = getProgress(batch);
   const elapsed = elapsedText(batch);
+  const running = batch.status === BATCH_STATUS.running;
+
+  refs.checkbox.disabled = running;
+  refs.checkbox.checked = !running && selectedIds.has(batch.batchId);
+  refs.checkbox.setAttribute("aria-label", `Select ${batch.importName}`);
+  entry.tr.classList.toggle("is-selected", refs.checkbox.checked);
 
   refs.name.textContent = batch.importName;
   refs.sub.textContent = elapsed
