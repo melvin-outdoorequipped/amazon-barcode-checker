@@ -51,8 +51,25 @@ table {
   min-width: 720px;
 }
 
-#batchesTable td:first-child {
+#batchesTable td:nth-child(2) {
   min-width: 200px;
+}
+
+.col-check {
+  width: 36px;
+  text-align: center;
+}
+
+.col-check input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+  accent-color: var(--color-primary);
+}
+
+.col-check input[type="checkbox"]:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
 }
 
 th {
@@ -84,6 +101,10 @@ tbody tr:last-child td {
 
 tbody tr:hover {
   background: #fafafa;
+}
+
+tbody tr.is-selected {
+  background: rgba(79, 70, 229, 0.04);
 }
 
 /* ---- History rows ---------------------------------------------------- */
@@ -133,9 +154,10 @@ tbody tr:hover {
 }
 
 .row-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
 }
 
 .row-btn {
@@ -148,6 +170,15 @@ tbody tr:hover {
   color: var(--color-muted);
   transition: background var(--transition-fast), color var(--transition-fast),
     border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.row-btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
 }
 
 .row-btn:hover:not(:disabled) {
@@ -200,20 +231,4 @@ tbody tr:hover {
 
 .result-error {
   color: var(--color-danger);
-}
-
-.row-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: nowrap;
-}
-
-.row-btn-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
 }
