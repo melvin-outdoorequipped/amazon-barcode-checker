@@ -65,181 +65,274 @@
   </header>
 
   <main class="shell" id="main">
-    <div class="page-head">
-      <h1>SKU barcode audit</h1>
-      <p>Check whether each SKU is using a manufacturer or Amazon barcode in Seller Central.</p>
+    <!-- Tool Switcher -->
+    <div class="tool-tabs" style="display:flex; gap:8px; margin-bottom:20px;">
+      <button type="button" class="btn btn-primary" id="tabBarcode">SKU Barcode Audit</button>
+      <button type="button" class="btn btn-secondary" id="tabAccountHealth">Account Health Scraper</button>
     </div>
 
-    <section class="kpi-grid" aria-label="Summary">
-      <div class="kpi-card">
-        <div class="kpi-top">
-          <div class="kpi-label">Total Audits</div>
-          <div class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></div>
-        </div>
-        <div class="kpi-value" id="kpiBatches">0</div>
-        <div class="kpi-hint">Batches in this browser</div>
+    <!-- TOOL 1: SKU Barcode Audit -->
+    <div id="toolBarcode">
+      <div class="page-head">
+        <h1>SKU barcode audit</h1>
+        <p>Check whether each SKU is using a manufacturer or Amazon barcode in Seller Central.</p>
       </div>
-      <div class="kpi-card">
-        <div class="kpi-top">
-          <div class="kpi-label">SKUs Checked</div>
-          <div class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.7zM3.3 7 12 12l8.7-5M12 22V12"/></svg></div>
+
+      <section class="kpi-grid" aria-label="Summary">
+        <div class="kpi-card">
+          <div class="kpi-top">
+            <div class="kpi-label">Total Audits</div>
+            <div class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></div>
+          </div>
+          <div class="kpi-value" id="kpiBatches">0</div>
+          <div class="kpi-hint">Batches in this browser</div>
         </div>
-        <div class="kpi-value" id="kpiChecked">0</div>
-        <div class="kpi-hint">Results returned</div>
-      </div>
-      <div class="kpi-card" data-accent="manufacturer">
-        <div class="kpi-top">
-          <div class="kpi-label">Manufacturer Barcode</div>
-          <div class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div>
+        <div class="kpi-card">
+          <div class="kpi-top">
+            <div class="kpi-label">SKUs Checked</div>
+            <div class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.7zM3.3 7 12 12l8.7-5M12 22V12"/></svg></div>
+          </div>
+          <div class="kpi-value" id="kpiChecked">0</div>
+          <div class="kpi-hint">Results returned</div>
         </div>
-        <div class="kpi-value" id="kpiMfg">0</div>
-        <div class="kpi-hint" id="kpiMfgShare">No results yet</div>
-      </div>
-      <div class="kpi-card" data-accent="amazon">
-        <div class="kpi-top">
-          <div class="kpi-label">Amazon Barcode</div>
-          <div class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5h2v14H3zm4 0h1v14H7zm3 0h3v14h-3zm5 0h1v14h-1zm3 0h3v14h-3z"/></svg></div>
+        <div class="kpi-card" data-accent="manufacturer">
+          <div class="kpi-top">
+            <div class="kpi-label">Manufacturer Barcode</div>
+            <div class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div>
+          </div>
+          <div class="kpi-value" id="kpiMfg">0</div>
+          <div class="kpi-hint" id="kpiMfgShare">No results yet</div>
         </div>
-        <div class="kpi-value" id="kpiAmz">0</div>
-        <div class="kpi-hint" id="kpiAmzShare">No results yet</div>
-      </div>
-    </section>
-
-    <div class="workspace">
-      <!-- New audit -->
-      <aside class="panel panel-sticky" aria-labelledby="newAuditTitle">
-        <div class="panel-head">
-          <h2 class="panel-title" id="newAuditTitle">New SKU audit</h2>
+        <div class="kpi-card" data-accent="amazon">
+          <div class="kpi-top">
+            <div class="kpi-label">Amazon Barcode</div>
+            <div class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5h2v14H3zm4 0h1v14H7zm3 0h3v14h-3zm5 0h1v14h-1zm3 0h3v14h-3z"/></svg></div>
+          </div>
+          <div class="kpi-value" id="kpiAmz">0</div>
+          <div class="kpi-hint" id="kpiAmzShare">No results yet</div>
         </div>
-        <form class="panel-body" id="auditForm" novalidate>
-          <div class="field">
-            <label class="field-label" for="importNameInput">Batch label</label>
-            <input type="text" id="importNameInput" class="control" placeholder="e.g. Q4 Restock SKUs" autocomplete="off" />
-          </div>
+      </section>
 
-          <div class="field">
-            <label class="field-label" for="delaySelect">Request delay</label>
-            <select id="delaySelect" class="control">
-              <option value="2">2 sec</option>
-              <option value="5">5 sec</option>
-              <option value="8" selected>8 sec</option>
-              <option value="12">12 sec</option>
-            </select>
-            <p class="field-hint">Checks up to 100 SKUs per request sequentially for account safety.</p>
-          </div>
-
-          <div class="field">
-            <div class="field-label-row">
-              <label for="skuInput">Paste merchant SKUs</label>
-              <span class="chip num" id="skuCount" data-empty="true" aria-live="polite">0 SKUs detected</span>
-            </div>
-            <textarea id="skuInput" class="control" spellcheck="false" placeholder="One SKU per line (commas, tabs and semicolons also work)&#10;510MEF 100R&#10;MTH-MT2560_9.5_D-V2"></textarea>
-            <p class="field-hint" id="skuHint" hidden></p>
-          </div>
-
-          <div class="field">
-            <label class="dropzone" id="dropzone" for="fileInput">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
-              <span id="fileStatus">Click to attach Excel (.xlsx) or CSV file</span>
-              <span class="dropzone-hint" id="fileHint">or drag and drop here</span>
-              <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" />
-            </label>
-            <p class="field-error" id="fileError" role="alert" hidden></p>
-            <p class="field-hint"><button type="button" class="link-btn" id="btnClearFile" hidden>Remove attached file</button></p>
-          </div>
-
-          <button type="submit" class="btn btn-primary btn-lg btn-block" id="btnSubmit">
-            <span class="spinner" aria-hidden="true"></span>
-            <svg class="icon-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>
-            <span id="btnSubmitLabel">Run barcode check</span>
-          </button>
-
-          <div class="audit-controls" id="activeControls">
-            <button type="button" class="btn btn-secondary" id="btnPause" disabled>
-              <span id="btnPauseLabel">Pause</span>
-            </button>
-            <button type="button" class="btn btn-danger" id="btnStop" disabled>Stop</button>
-          </div>
-        </form>
-      </aside>
-
-      <div class="workspace-main">
-        <!-- Live progress -->
-        <section class="panel" id="progressPanel" aria-labelledby="progressTitle">
+      <div class="workspace">
+        <!-- New audit -->
+        <aside class="panel panel-sticky" aria-labelledby="newAuditTitle">
           <div class="panel-head">
-            <h2 class="panel-title" id="progressTitle">Audit progress</h2>
-            <span class="tag tag-idle" id="progressStatus">Idle</span>
+            <h2 class="panel-title" id="newAuditTitle">New SKU audit</h2>
           </div>
-          <div class="panel-body">
-            <div class="progress-top">
-              <div>
-                <div class="progress-name" id="progressName">No audit running</div>
-                <div class="progress-meta mono" id="progressMeta">Start an audit to see live progress here.</div>
-              </div>
-              <div class="progress-pct" id="progressPct">0%</div>
+          <form class="panel-body" id="auditForm" novalidate>
+            <div class="field">
+              <label class="field-label" for="importNameInput">Batch label</label>
+              <input type="text" id="importNameInput" class="control" placeholder="e.g. Q4 Restock SKUs" autocomplete="off" />
             </div>
-            <div class="progress" id="progressBar" role="progressbar" aria-labelledby="progressTitle" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-              <div class="progress-fill" id="progressFill"></div>
-            </div>
-            <dl class="progress-stats">
-              <div><dt>Completed</dt><dd id="progressDone">—</dd></div>
-              <div><dt>Remaining</dt><dd id="progressRemaining">—</dd></div>
-              <div><dt>Total</dt><dd id="progressTotal">—</dd></div>
-            </dl>
-            <p class="progress-note" id="progressNote" role="status" hidden></p>
-          </div>
-        </section>
 
-        <!-- Audit history -->
-        <section class="panel" aria-labelledby="historyTitle">
-          <div class="panel-head">
-            <h2 class="panel-title" id="historyTitle">Audit history</h2>
-            <div class="toolbar">
-              <button type="button" class="btn btn-danger btn-sm" id="btnBulkDelete" hidden>
-                Delete selected (<span id="bulkDeleteCount">0</span>)
-              </button>
-              <div class="search">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-                <label class="sr-only" for="searchInput">Filter audits by name or ID</label>
-                <input type="search" id="searchInput" class="control" placeholder="Filter by name or ID" autocomplete="off" />
-              </div>
-              <label class="sr-only" for="statusFilter">Filter by status</label>
-              <select id="statusFilter" class="control">
-                <option value="ALL">All statuses</option>
-                <option value="Running">Running</option>
-                <option value="Completed">Completed</option>
-                <option value="Stopped">Stopped</option>
+            <div class="field">
+              <label class="field-label" for="delaySelect">Request delay</label>
+              <select id="delaySelect" class="control">
+                <option value="2">2 sec</option>
+                <option value="5">5 sec</option>
+                <option value="8" selected>8 sec</option>
+                <option value="12">12 sec</option>
               </select>
+              <p class="field-hint">Checks up to 100 SKUs per request sequentially for account safety.</p>
             </div>
-          </div>
 
-          <div class="table-scroll">
-            <table id="batchesTable">
-              <thead>
-                <tr>
-                  <th scope="col" class="col-check">
-                    <input type="checkbox" id="selectAllBatches" aria-label="Select all completed or stopped audits" />
-                  </th>
-                  <th scope="col">Batch</th>
-                  <th scope="col">Created</th>
-                  <th scope="col">Progress</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Actions</th>
-                </tr>
-              </thead>
-              <tbody id="batchesBody"></tbody>
-            </table>
-            <div class="empty-state" id="emptyState" hidden>
-              <div class="empty-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6v2M3 16v2M21 6v2M21 16v2M7 4H5a2 2 0 0 0-2 2M17 4h2a2 2 0 0 1 2 2M7 20H5a2 2 0 0 1-2-2M17 20h2a2 2 0 0 0 2-2M8 8v8M12 8v8M16 8v8"/></svg>
+            <div class="field">
+              <div class="field-label-row">
+                <label for="skuInput">Paste merchant SKUs</label>
+                <span class="chip num" id="skuCount" data-empty="true" aria-live="polite">0 SKUs detected</span>
               </div>
-              <div class="empty-title" id="emptyTitle">No audits yet</div>
-              <p id="emptyText">Paste SKUs or upload a spreadsheet on the left to start.</p>
-              <button type="button" class="link-btn" id="btnClearFilters" hidden>Clear filters</button>
+              <textarea id="skuInput" class="control" spellcheck="false" placeholder="One SKU per line (commas, tabs and semicolons also work)&#10;510MEF 100R&#10;MTH-MT2560_9.5_D-V2"></textarea>
+              <p class="field-hint" id="skuHint" hidden></p>
             </div>
-          </div>
-        </section>
+
+            <div class="field">
+              <label class="dropzone" id="dropzone" for="fileInput">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+                <span id="fileStatus">Click to attach Excel (.xlsx) or CSV file</span>
+                <span class="dropzone-hint" id="fileHint">or drag and drop here</span>
+                <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" />
+              </label>
+              <p class="field-error" id="fileError" role="alert" hidden></p>
+              <p class="field-hint"><button type="button" class="link-btn" id="btnClearFile" hidden>Remove attached file</button></p>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-lg btn-block" id="btnSubmit">
+              <span class="spinner" aria-hidden="true"></span>
+              <svg class="icon-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>
+              <span id="btnSubmitLabel">Run barcode check</span>
+            </button>
+
+            <div class="audit-controls" id="activeControls">
+              <button type="button" class="btn btn-secondary" id="btnPause" disabled>
+                <span id="btnPauseLabel">Pause</span>
+              </button>
+              <button type="button" class="btn btn-danger" id="btnStop" disabled>Stop</button>
+            </div>
+          </form>
+        </aside>
+
+        <div class="workspace-main">
+          <!-- Live progress -->
+          <section class="panel" id="progressPanel" aria-labelledby="progressTitle">
+            <div class="panel-head">
+              <h2 class="panel-title" id="progressTitle">Audit progress</h2>
+              <span class="tag tag-idle" id="progressStatus">Idle</span>
+            </div>
+            <div class="panel-body">
+              <div class="progress-top">
+                <div>
+                  <div class="progress-name" id="progressName">No audit running</div>
+                  <div class="progress-meta mono" id="progressMeta">Start an audit to see live progress here.</div>
+                </div>
+                <div class="progress-pct" id="progressPct">0%</div>
+              </div>
+              <div class="progress" id="progressBar" role="progressbar" aria-labelledby="progressTitle" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <div class="progress-fill" id="progressFill"></div>
+              </div>
+              <dl class="progress-stats">
+                <div><dt>Completed</dt><dd id="progressDone">—</dd></div>
+                <div><dt>Remaining</dt><dd id="progressRemaining">—</dd></div>
+                <div><dt>Total</dt><dd id="progressTotal">—</dd></div>
+              </dl>
+              <p class="progress-note" id="progressNote" role="status" hidden></p>
+            </div>
+          </section>
+
+          <!-- Audit history -->
+          <section class="panel" aria-labelledby="historyTitle">
+            <div class="panel-head">
+              <h2 class="panel-title" id="historyTitle">Audit history</h2>
+              <div class="toolbar">
+                <button type="button" class="btn btn-danger btn-sm" id="btnBulkDelete" hidden>
+                  Delete selected (<span id="bulkDeleteCount">0</span>)
+                </button>
+                <div class="search">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                  <label class="sr-only" for="searchInput">Filter audits by name or ID</label>
+                  <input type="search" id="searchInput" class="control" placeholder="Filter by name or ID" autocomplete="off" />
+                </div>
+                <label class="sr-only" for="statusFilter">Filter by status</label>
+                <select id="statusFilter" class="control">
+                  <option value="ALL">All statuses</option>
+                  <option value="Running">Running</option>
+                  <option value="Completed">Completed</option>
+                  <option value="Stopped">Stopped</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="table-scroll">
+              <table id="batchesTable">
+                <thead>
+                  <tr>
+                    <th scope="col" class="col-check">
+                      <input type="checkbox" id="selectAllBatches" aria-label="Select all completed or stopped audits" />
+                    </th>
+                    <th scope="col">Batch</th>
+                    <th scope="col">Created</th>
+                    <th scope="col">Progress</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="batchesBody"></tbody>
+              </table>
+              <div class="empty-state" id="emptyState" hidden>
+                <div class="empty-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6v2M3 16v2M21 6v2M21 16v2M7 4H5a2 2 0 0 0-2 2M17 4h2a2 2 0 0 1 2 2M7 20H5a2 2 0 0 1-2-2M17 20h2a2 2 0 0 0 2-2M8 8v8M12 8v8M16 8v8"/></svg>
+                </div>
+                <div class="empty-title" id="emptyTitle">No audits yet</div>
+                <p id="emptyText">Paste SKUs or upload a spreadsheet on the left to start.</p>
+                <button type="button" class="link-btn" id="btnClearFilters" hidden>Clear filters</button>
+              </div>
+            </div>
+          </section>
+        </div>
       </div>
+    </div>
+
+    <!-- TOOL 2: Account Health Scraper -->
+    <div id="toolAccountHealth" hidden>
+      <div class="page-head">
+        <h1>Account Health scraper</h1>
+        <p>Scrape all 10 Seller Central Policy Compliance categories (including paginated brand groups) and export to CSV, XLSX, or Google Drive.</p>
+      </div>
+
+      <section class="panel" style="margin-bottom: 20px;">
+        <div class="panel-head">
+          <h2 class="panel-title">Run scrape</h2>
+          <span class="tag tag-idle" id="ahStatusTag">Idle</span>
+        </div>
+        <div class="panel-body">
+          <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+            <button type="button" class="btn btn-secondary" id="btnAhQuick">Quick test (2 pages/category)</button>
+            <button type="button" class="btn btn-primary" id="btnAhFull">Full scrape</button>
+            <button type="button" class="btn btn-tinted" id="btnAhDownloadCsv" hidden>Download CSV</button>
+            <button type="button" class="btn btn-tinted" id="btnAhDownloadXlsx" hidden>Download .XLSX</button>
+          </div>
+          <p class="progress-note" id="ahStatus" style="margin-top:12px;">Ready. Make sure the Account Health Scraper extension is installed and you are signed into Seller Central.</p>
+        </div>
+      </section>
+
+      <!-- Live Progress & Transparent Log -->
+      <section class="panel" style="margin-bottom: 20px;" id="ahLogPanel" hidden>
+        <div class="panel-head">
+          <h2 class="panel-title">Live progress</h2>
+          <span class="chip num" id="ahCategoryCount">0 / 10 categories</span>
+        </div>
+        <div class="panel-body">
+          <div class="progress" style="margin-bottom: 12px;">
+            <div class="progress-fill" id="ahProgressFill" style="width: 0%;"></div>
+          </div>
+          <div id="ahLiveLog" class="mono" style="max-height: 240px; overflow-y: auto; font-size: 12px; line-height: 1.6; background: #0f172a; color: #e2e8f0; padding: 12px; border-radius: 8px;"></div>
+        </div>
+      </section>
+
+      <!-- Reconciliation Table -->
+      <section class="panel" style="margin-bottom: 20px;" id="ahReconPanel" hidden>
+        <div class="panel-head">
+          <h2 class="panel-title">Reconciliation audit</h2>
+        </div>
+        <div class="table-scroll">
+          <table id="ahReconTable">
+            <thead>
+              <tr>
+                <th>Category</th>
+                <th>Dashboard Count</th>
+                <th>Scraped Rows</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="ahReconBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Issues Preview Table -->
+      <section class="panel" id="ahIssuesPanel" hidden>
+        <div class="panel-head">
+          <h2 class="panel-title">Scraped issues (first 100 shown)</h2>
+        </div>
+        <div class="table-scroll">
+          <table class="results-table" id="ahIssuesTable">
+            <thead>
+              <tr>
+                <th>Category</th>
+                <th>Reason</th>
+                <th>Date</th>
+                <th>Title</th>
+                <th>ASIN</th>
+                <th>SKU</th>
+                <th>At Risk Sales</th>
+                <th>Action Taken</th>
+                <th>AHR Impact</th>
+                <th>Next Steps</th>
+              </tr>
+            </thead>
+            <tbody id="ahIssuesBody"></tbody>
+          </table>
+        </div>
+      </section>
     </div>
   </main>
 
@@ -315,5 +408,6 @@
   <div class="toast-region" id="toastRegion" popover="manual" aria-live="polite" aria-atomic="false"></div>
 
   <script type="module" src="js/app.js"></script>
+  <script type="module" src="js/account-health.js"></script>
 </body>
 </html>
